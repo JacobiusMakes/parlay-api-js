@@ -1,6 +1,6 @@
 // Run after npm run build. Exercise the packed distribution as a new consumer.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,8 @@ try {
   writeFileSync(join(consumer, "runtime.cjs"), 'const assert = require("node:assert/strict");\nconst { VERSION, devig, marketHold, resolveSportKey } = require("parlay-api");\n' + check);
   node(["runtime.mjs"], consumer);
   node(["runtime.cjs"], consumer);
+  copyFileSync(join(root, "test", "first-errors.mjs"), join(consumer, "first-errors.mjs"));
+  node(["first-errors.mjs"], consumer);
 
   const types = 'import { ParlayAPI, devig, marketHold, resolveSportKey } from "parlay-api";\n'
     + 'const overround: number = marketHold([-110, -110] as const);\n'

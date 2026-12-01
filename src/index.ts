@@ -33,7 +33,7 @@ declare const process:
   | { env?: Record<string, string | undefined> }
   | undefined;
 
-export const VERSION = "0.4.3";
+export const VERSION = "0.4.4";
 
 const DEFAULT_BASE_URL = "https://parlay-api.com";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -588,18 +588,7 @@ export class ParlayAPI {
     };
 
     if (!response.ok) {
-      const raw = await response.text();
-      let message = raw;
-      try {
-        const detail: unknown = JSON.parse(raw);
-        if (detail && typeof detail === "object") {
-          const d = detail as JsonRecord;
-          message = String(d.message ?? d.detail ?? raw);
-        }
-      } catch {
-        /* not JSON */
-      }
-      throwForStatus(response.status, message);
+      throwForStatus(response.status, await response.text());
     }
     return (await response.json()) as T;
   }
@@ -1084,18 +1073,36 @@ function headerInt(response: Response, name: string): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-function throwForStatus(status: number, message: string): never {
-  const msg = message || `HTTP ${status}`;
+function isRecord(value: unknown): value is JsonRecord {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function throwForStatus(status: number, raw: string): never {
+  let code: unknown;
+  let message: unknown = raw;
+  try {
+    const body: unknown = JSON.parse(raw);
+    const detail = isRecord(body) ? body.detail ?? body : body;
+    code = isRecord(detail) ? detail.error : undefined;
+    message = isRecord(detail) ? detail.message : detail;
+    if (typeof message !== "string" && isRecord(body)) message = body.message;
+  } catch {
+    // Gateways can return plain text.
+  }
+  const msg = typeof message === "string" && message ? message : `HTTP ${status}`;
   if (status === 401) throw new InvalidAPIKeyError(msg);
   if (status === 403) {
-    const lower = msg.toLowerCase();
-    if (lower.includes("credit") || lower.includes("limit")) {
+    if (code === "OUT_OF_USAGE_CREDITS" || code === "CREDIT_LIMIT_REACHED") {
+      throw new CreditLimitExceededError(msg);
+    }
+    const generic = code == null || code === "FORBIDDEN";
+    if (generic && /^(credit limit exceeded|monthly credit limit reached|insufficient credits|out of credits|credit quota exceeded|credits exhausted)/i.test(msg)) {
       throw new CreditLimitExceededError(msg);
     }
     throw new TierGatedError(msg);
   }
   if (status === 429) throw new RateLimitedError(msg);
-  throw new ParlayAPIError(`HTTP ${status}: ${msg}`, status);
+  throw new ParlayAPIError(msg === `HTTP ${status}` ? msg : `HTTP ${status}: ${msg}`, status);
 }
 
 /** Drop-in alias for the-odds-api migrations. */

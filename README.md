@@ -7,7 +7,7 @@ An open-source client for private sports odds research with [ParlayAPI](https://
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.3/parlay-api-0.4.3.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.4/parlay-api-0.4.4.tgz
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
@@ -103,6 +103,11 @@ Sandbox mode only changes methods with a sandbox route; other methods can still 
 ## Errors and streaming
 
 The client exposes typed errors and parses quota headers into `lastQuota`. Streaming access depends on the endpoint and account plan. `streamOdds` uses the runtime's global `WebSocket`; provide `options.webSocket` if your runtime lacks it.
+
+In SDK 0.4.4, the service codes `OUT_OF_USAGE_CREDITS` and `CREDIT_LIMIT_REACHED` raise
+`CreditLimitExceededError`. A plan lookback denial raises `TierGatedError`. Catch these
+separately when deciding whether to pause scheduled reads or check the requested date.
+[See six first-response examples](https://github.com/JacobiusMakes/parlay-api-python/tree/v0.3.5/examples/first-response).
 
 Practice choosing a next check with the
 [offline first-response rehearsal](https://github.com/JacobiusMakes/parlayapi-notebooks/tree/main/labs/response-triage).
