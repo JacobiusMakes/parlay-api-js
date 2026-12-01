@@ -7,7 +7,7 @@ An open-source client for private sports odds research with [ParlayAPI](https://
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.4/parlay-api-0.4.4.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.5.0/parlay-api-0.5.0.tgz
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
@@ -99,6 +99,30 @@ const [homeProbability, awayProbability] = devig(-110, -110);
 `toaCompat: true` selects compatible `/v4` routes for supported methods. Validate the endpoints, parameters and returned fields used by your application when migrating.
 
 Sandbox mode only changes methods with a sandbox route; other methods can still use live endpoints. Start with the included quickstart rather than assuming every method is keyless.
+
+## Handling a rate-limited request
+
+| Client option | Default | Effect |
+| --- | --- | --- |
+| `maxRetries` | `0` | Number of additional attempts after HTTP 429. A value of 2 permits at most 3 HTTP calls for one method invocation. |
+| `timeout` | `30000` ms | Timeout for each fetch attempt. Time spent waiting between attempts is additional. |
+
+```js
+import { ParlayAPI, RateLimitedError } from "parlay-api";
+
+const client = new ParlayAPI({ maxRetries: 2, timeout: 5000 });
+try {
+  const sports = await client.sports();
+  console.log(sports.length);
+} catch (error) {
+  if (!(error instanceof RateLimitedError)) throw error;
+  console.error("Polling paused after a rate-limit response.");
+}
+```
+
+The client honors a usable `Retry-After` value in whole seconds or as an HTTP date. If the server asks for more than 30 seconds, the call stops with the rate-limit error. With no usable header, the first two delays start at 500 ms and 1 second, with up to 249 ms of jitter. Each delay is capped at 30 seconds. A timeout, network failure, or any other HTTP error ends that call immediately. On metered routes, include every possible attempt in your request budget.
+
+[Run three rate-limit cases locally](https://github.com/JacobiusMakes/parlay-api-js/tree/v0.5.0/examples/rate-limit-budget) and calculate an upper bound for one scheduled job. The example uses fictional responses.
 
 ## Errors and streaming
 
