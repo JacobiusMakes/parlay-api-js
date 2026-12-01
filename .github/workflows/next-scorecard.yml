@@ -1,0 +1,34 @@
+name: Next.js scorecard
+on:
+  pull_request:
+    paths:
+      - 'examples/next-scorecard/**'
+      - '.github/workflows/next-scorecard.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'examples/next-scorecard/**'
+      - '.github/workflows/next-scorecard.yml'
+permissions:
+  contents: read
+jobs:
+  scorecard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: examples/next-scorecard
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      PARLAYAPI_KEY: 'CI-FICTIONAL-SCORECARD-KEY-ONLY'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: node tests/built-app.mjs

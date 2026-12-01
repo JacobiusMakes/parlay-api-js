@@ -23,6 +23,13 @@ const overround = marketHold([-110, -110]);
 console.log((100 * overround).toFixed(2) + "%"); // 4.76%
 ```
 
+## Run a Next.js scorecard
+
+The [private Next.js example](examples/next-scorecard/) renders fictional NBA
+games and an empty board before you connect a service. A server-side SDK request
+can load one synthetic or account snapshot. Scores are matched to team names,
+and an unavailable score stays empty.
+
 ## Build from source
 
 To work on the client itself, clone the source and compile it locally.
