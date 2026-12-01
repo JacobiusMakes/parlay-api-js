@@ -10,7 +10,8 @@
     "dev": "next dev --webpack --hostname 127.0.0.1",
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
-    "test": "node --test tests/scores.test.mjs"
+    "test": "node --test tests/scores.test.mjs",
+    "workshop": "node workshop.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -18,5 +19,9 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1"
+  },
+  "stackblitz": {
+    "installDependencies": false,
+    "startCommand": "node workshop.mjs"
   }
 }
