@@ -20,14 +20,19 @@ try {
 
   const check = [
     'assert.equal(VERSION, ' + JSON.stringify(pack.version) + ');',
+    'assert.equal(resolveSportKey("nba"), "basketball_nba");',
+    'assert.equal(resolveSportKey("epl"), "soccer_epl");',
+    'assert.equal(resolveSportKey("mma"), "mma");',
+    'assert.equal(resolveSportKey("constructor"), "constructor");',
     'assert.deepEqual(devig(-110, -110), [0.5, 0.5]);',
   ].join("\n");
-  writeFileSync(join(consumer, "runtime.mjs"), 'import assert from "node:assert/strict";\nimport { VERSION, devig } from "parlay-api";\n' + check);
-  writeFileSync(join(consumer, "runtime.cjs"), 'const assert = require("node:assert/strict");\nconst { VERSION, devig } = require("parlay-api");\n' + check);
+  writeFileSync(join(consumer, "runtime.mjs"), 'import assert from "node:assert/strict";\nimport { VERSION, devig, resolveSportKey } from "parlay-api";\n' + check);
+  writeFileSync(join(consumer, "runtime.cjs"), 'const assert = require("node:assert/strict");\nconst { VERSION, devig, resolveSportKey } = require("parlay-api");\n' + check);
   node(["runtime.mjs"], consumer);
   node(["runtime.cjs"], consumer);
 
-  const types = 'import { ParlayAPI, devig } from "parlay-api";\n'
+  const types = 'import { ParlayAPI, devig, resolveSportKey } from "parlay-api";\n'
+    + 'const key: string = resolveSportKey("nba");\n'
     + 'const client: ParlayAPI = new ParlayAPI({ sandbox: true });\n'
     + 'const fair: [number, number] = devig(-110, -110);\n';
   for (const name of ["consumer.mts", "consumer.cts"]) writeFileSync(join(consumer, name), types);
