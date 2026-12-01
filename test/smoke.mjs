@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import {
   ParlayAPI,
+  SPORT_ALIASES,
+  resolveSportKey,
   devig,
   edge,
   kellyStake,
@@ -28,10 +30,17 @@ check("kellyStake -EV clamps to 0", kellyStake(0.4, -110) === 0);
 check("american<->decimal round trip", decimalToAmerican(americanToDecimal(-135)) === -135);
 check("impliedToAmerican(0.5) is -100", impliedToAmerican(0.5) === -100);
 
+// ---- sport key aliases (offline) ----
+check("alias table maps nba", SPORT_ALIASES.nba === "basketball_nba");
+check("alias table maps mlb", SPORT_ALIASES.mlb === "baseball_mlb");
+check("resolveSportKey lowercases aliases", resolveSportKey("NBA") === "basketball_nba");
+check("resolveSportKey passes full keys through", resolveSportKey("basketball_nba") === "basketball_nba");
+check("resolveSportKey passes unknown keys through", resolveSportKey("some_future_key") === "some_future_key");
+
 // ---- constructor forms ----
 const byString = new ParlayAPI("test_key");
 check("string constructor sets apiKey", byString.apiKey === "test_key");
-const sandbox = new ParlayAPI({ sandbox: true });
+const sandbox = new ParlayAPI({ sandbox: true, apiKey: "" });
 check("sandbox client is keyless-safe", sandbox.sandbox === true);
 const toa = new ParlayAPI({ toaCompat: true });
 check("toaCompat flag stored", toa.toaCompat === true);
@@ -39,6 +48,26 @@ check(
   "websocketUrl shape",
   sandbox.websocketUrl("basketball_nba").startsWith("wss://parlay-api.com/ws/odds/basketball_nba")
 );
+check(
+  "websocketUrl resolves aliases",
+  sandbox.websocketUrl("nba").startsWith("wss://parlay-api.com/ws/odds/basketball_nba")
+);
+
+// Inspect query and body serialization locally. These methods normally use account credits.
+const captured = [];
+const fixtureClient = new ParlayAPI({
+  apiKey: "",
+  fetch: async (url, init) => {
+    captured.push({ url: new URL(url), body: init.body ? JSON.parse(init.body) : null });
+    return new Response("{}", { headers: { "content-type": "application/json" } });
+  },
+});
+await fixtureClient.verdict({ sport: "epl", side: "draw" });
+const legs = [{ sport: "NBA", side: "home" }, { sport: "mma", side: "away" }];
+await fixtureClient.parlayVerdict(legs);
+check("verdict resolves the league in its query", captured[0].url.searchParams.get("sport") === "soccer_epl");
+check("parlay leg keys are resolved independently", captured[1].body.legs[0].sport === "basketball_nba" && captured[1].body.legs[1].sport === "mma");
+check("the caller's original leg keeps its spelling", legs[0].sport === "NBA");
 
 // ---- live sandbox endpoints (keyless) ----
 const sports = await sandbox.sports();
@@ -49,6 +78,16 @@ const odds = await sandbox.odds("basketball_nba", {
   markets: ["h2h", "spreads", "totals"],
 });
 check("sandbox odds returns events", Array.isArray(odds) && odds.length > 0);
+
+const aliasOdds = await sandbox.odds("nba", {
+  markets: ["h2h", "spreads", "totals"],
+});
+check(
+  "sandbox odds alias returns the same events",
+  Array.isArray(aliasOdds) &&
+    aliasOdds.length === odds.length &&
+    aliasOdds.every((e, i) => e.id === odds[i].id)
+);
 const event = odds[0];
 check("event has bookmakers", Array.isArray(event.bookmakers) && event.bookmakers.length > 0);
 check(

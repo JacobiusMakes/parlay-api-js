@@ -7,7 +7,7 @@ An open-source client for private sports odds research with [ParlayAPI](https://
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.1/parlay-api-0.4.1.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.2/parlay-api-0.4.2.tgz
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
@@ -57,6 +57,8 @@ const odds = await client.odds("basketball_nba", {
 });
 console.log(odds[0]?.bookmakers ?? []);
 ```
+
+Use a short league name such as `nba`, `nfl`, `mlb`, `nhl` or `epl` anywhere the client takes a sport key. For example, `client.odds("nba")` requests `basketball_nba`. The exported `SPORT_ALIASES` table lists the mappings. The full `mma` key retains its all-competitions meaning.
 
 For live data, create a client with your own key in a private server or local environment:
 
