@@ -4,7 +4,7 @@ Start with one fictional final and one game awaiting a score. The example pairs 
 
 ## Try the score-matching exercise in a browser
 
-[Open the fictional score workshop in StackBlitz](https://stackblitz.com/github/JacobiusMakes/parlay-api-js/tree/main/examples/next-scorecard?file=lib%2Fscores.mjs). Compare the home and away scores, then switch to **Empty board**. In the editor, reverse the two named score entries in the first fixture. Restart the workshop and refresh the preview. The points stay with the same teams.
+[Open the fictional score workshop in StackBlitz](https://stackblitz.com/github/JacobiusMakes/parlay-api-js/tree/a669a3b588b782fd6c41b937e131d791bef79052/examples/next-scorecard?file=lib%2Fscores.mjs). Compare the home and away scores, then switch to **Empty board**. In the editor, reverse the two named score entries in the first fixture. Restart the workshop and refresh the preview. The points stay with the same teams.
 
 The browser workshop runs the same fixture parser as the Next.js app using Node.js alone. Open the source and preview together to see what other people can access in a shared project. Keep real API keys on your private machine.
 
