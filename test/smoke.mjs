@@ -6,6 +6,8 @@ import {
   SPORT_ALIASES,
   resolveSportKey,
   devig,
+  marketHold,
+  ParlayAPIError,
   edge,
   kellyStake,
   americanToDecimal,
@@ -21,6 +23,14 @@ const check = (name, condition) => {
 };
 
 // ---- offline math ----
+check("two-way quoted overround", Math.abs(marketHold([-110, -110]) - 1 / 21) < 1e-12);
+check("three-way static helper", Math.abs(ParlayAPI.marketHold([-110, -105, 250])
+  - (110 / 210 + 105 / 205 + 100 / 350 - 1)) < 1e-12);
+check("negative overround is preserved", marketHold([110, 110]) < 0);
+for (const invalid of [[100], [100, NaN], [100, Infinity], [100, 50], [100, 0]]) {
+  assert.throws(() => marketHold(invalid), ParlayAPIError);
+}
+
 const [fo, fu] = devig(-110, -110);
 check("devig -110/-110 is 50/50", Math.abs(fo - 0.5) < 1e-9 && Math.abs(fu - 0.5) < 1e-9);
 const [po] = devig(-1500, 700, "power");

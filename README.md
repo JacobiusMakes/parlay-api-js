@@ -7,11 +7,21 @@ An open-source client for private sports odds research with [ParlayAPI](https://
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.2/parlay-api-0.4.2.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.3/parlay-api-0.4.3.tgz
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
 The second command runs locally and prints `[ 0.5, 0.5 ]`. The package includes CommonJS (`require("parlay-api")`), ES modules and TypeScript declarations. To try a synthetic odds board, run the [first request](#first-request).
+
+## Measure the margin in one quote
+
+Use the American prices for every outcome offered by one bookmaker on the same event, market and line at the same time. This fictional two-way quote yields a 4.76% overround. It measures the margin implied by the quoted prices. Realized revenue also depends on the bets placed.
+
+```js
+import { marketHold } from "parlay-api";
+const overround = marketHold([-110, -110]);
+console.log((100 * overround).toFixed(2) + "%"); // 4.76%
+```
 
 ## Build from source
 
