@@ -25,13 +25,15 @@ try {
     'assert.equal(resolveSportKey("mma"), "mma");',
     'assert.equal(resolveSportKey("constructor"), "constructor");',
     'assert.deepEqual(devig(-110, -110), [0.5, 0.5]);',
+    'assert.ok(Math.abs(marketHold([-110, -110]) - 1 / 21) < 1e-12);',
   ].join("\n");
-  writeFileSync(join(consumer, "runtime.mjs"), 'import assert from "node:assert/strict";\nimport { VERSION, devig, resolveSportKey } from "parlay-api";\n' + check);
-  writeFileSync(join(consumer, "runtime.cjs"), 'const assert = require("node:assert/strict");\nconst { VERSION, devig, resolveSportKey } = require("parlay-api");\n' + check);
+  writeFileSync(join(consumer, "runtime.mjs"), 'import assert from "node:assert/strict";\nimport { VERSION, devig, marketHold, resolveSportKey } from "parlay-api";\n' + check);
+  writeFileSync(join(consumer, "runtime.cjs"), 'const assert = require("node:assert/strict");\nconst { VERSION, devig, marketHold, resolveSportKey } = require("parlay-api");\n' + check);
   node(["runtime.mjs"], consumer);
   node(["runtime.cjs"], consumer);
 
-  const types = 'import { ParlayAPI, devig, resolveSportKey } from "parlay-api";\n'
+  const types = 'import { ParlayAPI, devig, marketHold, resolveSportKey } from "parlay-api";\n'
+    + 'const overround: number = marketHold([-110, -110] as const);\n'
     + 'const key: string = resolveSportKey("nba");\n'
     + 'const client: ParlayAPI = new ParlayAPI({ sandbox: true });\n'
     + 'const fair: [number, number] = devig(-110, -110);\n';

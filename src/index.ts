@@ -33,7 +33,7 @@ declare const process:
   | { env?: Record<string, string | undefined> }
   | undefined;
 
-export const VERSION = "0.4.2";
+export const VERSION = "0.4.3";
 
 const DEFAULT_BASE_URL = "https://parlay-api.com";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -346,6 +346,24 @@ export type DevigMethod = "multiplicative" | "additive" | "power";
 export function americanToImplied(american: number): number {
   if (american > 0) return 100 / (american + 100);
   return -american / (-american + 100);
+}
+
+/**
+ * Fractional overround across all outcomes of one market from one bookmaker.
+ * Prices must refer to the same event, line and observation time.
+ */
+export function marketHold(prices: ReadonlyArray<number>): number {
+  if (!Array.isArray(prices) || prices.length < 2) {
+    throw new ParlayAPIError("Include at least two prices for one complete market.");
+  }
+  let total = 0;
+  for (const price of prices) {
+    if (!Number.isFinite(price) || Math.abs(price) < 100) {
+      throw new ParlayAPIError("American prices must be finite and at most -100 or at least +100.");
+    }
+    total += americanToImplied(price);
+  }
+  return total - 1;
 }
 
 /** Convert American odds to decimal odds. */
@@ -1050,6 +1068,7 @@ export class ParlayAPI {
   static decimalToAmerican = decimalToAmerican;
   static impliedToAmerican = impliedToAmerican;
   static devig = devig;
+  static marketHold = marketHold;
   static edge = edge;
   static kellyStake = kellyStake;
 }
