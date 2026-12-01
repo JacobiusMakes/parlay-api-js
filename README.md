@@ -60,7 +60,7 @@ console.log(odds[0]?.bookmakers ?? []);
 
 Use a short league name such as `nba`, `nfl`, `mlb`, `nhl` or `epl` anywhere the client takes a sport key. For example, `client.odds("nba")` requests `basketball_nba`. The exported `SPORT_ALIASES` table lists the mappings. The full `mma` key retains its all-competitions meaning.
 
-For live data, create a client with your own key in a private server or local environment:
+When the sandbox returns the fields you need, [create a free account](https://parlay-api.com/signup?utm_source=github&utm_medium=sdk_readme&utm_campaign=js_prebuilt_install) to get your own API key. Keep the key in your private server or local environment.
 
 ```js
 const client = new ParlayAPI({ apiKey: process.env.PARLAYAPI_KEY });
