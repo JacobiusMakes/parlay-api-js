@@ -33,7 +33,7 @@ declare const process:
   | { env?: Record<string, string | undefined> }
   | undefined;
 
-export const VERSION = "0.4.4";
+export const VERSION = "0.5.0";
 
 const DEFAULT_BASE_URL = "https://parlay-api.com";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -188,6 +188,8 @@ export interface ParlayAPIOptions {
   baseUrl?: string;
   /** Request timeout in milliseconds. Default 30000. */
   timeout?: number;
+  /** Additional attempts after an explicit HTTP 429. Default 0. */
+  maxRetries?: number;
   /** Custom User-Agent header (Node only; browsers ignore it). */
   userAgent?: string;
   /**
@@ -499,6 +501,7 @@ export class ParlayAPI {
   sandbox: boolean;
   toaCompat: boolean;
 
+  private readonly maxRetries: number;
   private _fetch: typeof fetch;
   private _lastQuota: Quota | null = null;
 
@@ -523,6 +526,10 @@ export class ParlayAPI {
     this.userAgent = opts.userAgent ?? DEFAULT_USER_AGENT;
     this.sandbox = opts.sandbox ?? false;
     this.toaCompat = opts.toaCompat ?? false;
+    this.maxRetries = opts.maxRetries ?? 0;
+    if (!Number.isSafeInteger(this.maxRetries) || this.maxRetries < 0) {
+      throw new RangeError("maxRetries must be a non-negative safe integer");
+    }
     this._fetch = opts.fetch ?? fetch;
   }
 
@@ -551,16 +558,9 @@ export class ParlayAPI {
     return `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
   }
 
-  private async request<T>(
-    path: string,
-    params?: Params,
-    method: "GET" | "POST" = "GET",
-    jsonBody?: unknown
-  ): Promise<T> {
-    const url = this.buildUrl(path, params);
+  private async fetchOnce(url: string, method: "GET" | "POST", jsonBody?: unknown): Promise<Response> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeout);
-    let response: Response;
     try {
       const headers: Record<string, string> = { Accept: "application/json" };
       // Browsers refuse to set User-Agent; Node honors it.
@@ -574,23 +574,40 @@ export class ParlayAPI {
         headers["Content-Type"] = "application/json";
         init.body = JSON.stringify(jsonBody);
       }
-      response = await this._fetch(url, init);
+      return await this._fetch(url, init);
     } catch (err) {
       throw new ParlayAPIError(`network error: ${String(err)}`);
     } finally {
       clearTimeout(timer);
     }
+  }
 
-    this._lastQuota = {
-      requestsUsed: headerInt(response, "x-requests-used"),
-      requestsRemaining: headerInt(response, "x-requests-remaining"),
-      requestsLast: headerInt(response, "x-requests-last"),
-    };
+  private async request<T>(
+    path: string,
+    params?: Params,
+    method: "GET" | "POST" = "GET",
+    jsonBody?: unknown
+  ): Promise<T> {
+    const url = this.buildUrl(path, params);
+    for (let attempt = 0; ; attempt++) {
+      const response = await this.fetchOnce(url, method, jsonBody);
+      this._lastQuota = {
+        requestsUsed: headerInt(response, "x-requests-used"),
+        requestsRemaining: headerInt(response, "x-requests-remaining"),
+        requestsLast: headerInt(response, "x-requests-last"),
+      };
 
-    if (!response.ok) {
-      throwForStatus(response.status, await response.text());
+      if (response.status === 429 && attempt < this.maxRetries) {
+        const delay = retryDelayMs(response.headers.get("Retry-After"), attempt);
+        if (delay !== null) {
+          await response.body?.cancel();
+          await new Promise<void>(resolve => setTimeout(resolve, delay));
+          continue;
+        }
+      }
+      if (!response.ok) throwForStatus(response.status, await response.text());
+      return (await response.json()) as T;
     }
-    return (await response.json()) as T;
   }
 
   /** Resolve a data path, honoring sandbox and toaCompat modes. */
@@ -1065,6 +1082,23 @@ export class ParlayAPI {
 /* ------------------------------------------------------------------ */
 /* Internals                                                          */
 /* ------------------------------------------------------------------ */
+
+// A longer server pause is a stop condition. Retrying early would ignore it.
+function retryDelayMs(header: string | null, attempt: number): number | null {
+  const maxWait = 30_000;
+  const value = header?.trim() ?? "";
+  let requested = NaN;
+  if (/^\d+$/.test(value)) {
+    requested = Number(value) * 1000;
+  } else if (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(value)) {
+    requested = Date.parse(value) - Date.now();
+  }
+  if (!Number.isNaN(requested)) {
+    return requested > maxWait ? null : Math.max(0, requested);
+  }
+  const backoff = 500 * 2 ** Math.min(attempt, 6);
+  return Math.min(maxWait, backoff + Math.floor(Math.random() * 250));
+}
 
 function headerInt(response: Response, name: string): number | null {
   const raw = response.headers.get(name);

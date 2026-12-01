@@ -33,11 +33,22 @@ try {
   node(["runtime.cjs"], consumer);
   copyFileSync(join(root, "test", "first-errors.mjs"), join(consumer, "first-errors.mjs"));
   node(["first-errors.mjs"], consumer);
+  copyFileSync(join(root, "test", "rate-limits.mjs"), join(consumer, "rate-limits.mjs"));
+  node(["rate-limits.mjs"], consumer);
+  copyFileSync(join(root, "examples", "rate-limit-budget", "replay.mjs"), join(consumer, "replay.mjs"));
+  const replay = node(["replay.mjs"], consumer);
+  for (const line of [
+    "One transient limit: 2 calls, one result",
+    "Persistent limit: 3 calls, RateLimitedError",
+    "Plan denial: 1 call, TierGatedError",
+  ]) {
+    if (!replay.includes(line)) throw new Error("Missing replay outcome: " + line);
+  }
 
   const types = 'import { ParlayAPI, devig, marketHold, resolveSportKey } from "parlay-api";\n'
     + 'const overround: number = marketHold([-110, -110] as const);\n'
     + 'const key: string = resolveSportKey("nba");\n'
-    + 'const client: ParlayAPI = new ParlayAPI({ sandbox: true });\n'
+    + 'const client: ParlayAPI = new ParlayAPI({ sandbox: true, maxRetries: 2 });\n'
     + 'const fair: [number, number] = devig(-110, -110);\n';
   for (const name of ["consumer.mts", "consumer.cts"]) writeFileSync(join(consumer, name), types);
   node([join(root, "node_modules/typescript/bin/tsc"), "--noEmit", "--strict", "--module", "node16",
