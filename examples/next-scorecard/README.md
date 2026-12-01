@@ -11,6 +11,8 @@ npm ci
 npm run dev
 ```
 
+The project includes the [released JavaScript SDK archive](https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.3/parlay-api-0.4.3.tgz) so browser IDEs can install it directly from the checkout. Its SHA-256 digest is `96ad7de320838d433f2c660addddcb54534998afa7c4bb2694653a2190ec4172`.
+
 Switch between **Sample games** and **Empty board**. The sample includes a final score of 101–94. The second game has no score yet. Refreshing either page in fictional mode makes zero API calls.
 
 ## Read an API snapshot
