@@ -2,7 +2,13 @@
 
 Start with one fictional final and one game awaiting a score. The example pairs scores by team name and keeps missing scores empty. All data access runs in a React Server Component. The browser receives the rendered scoreboard.
 
-## Run the example
+## Try the score-matching exercise in a browser
+
+[Open the fictional score workshop in StackBlitz](https://stackblitz.com/github/JacobiusMakes/parlay-api-js/tree/main/examples/next-scorecard?file=lib%2Fscores.mjs). Compare the home and away scores, then switch to **Empty board**. In the editor, reverse the two named score entries in the first fixture. Restart the workshop and refresh the preview. The points stay with the same teams.
+
+The browser workshop runs the same fixture parser as the Next.js app using Node.js alone. Open the source and preview together to see what other people can access in a shared project. Keep real API keys on your private machine.
+
+## Run the Next.js app locally
 
 Use Node.js 22 or later. From this directory, run the following commands and open the loopback URL printed by Next.js.
 
@@ -10,6 +16,8 @@ Use Node.js 22 or later. From this directory, run the following commands and ope
 npm ci
 npm run dev
 ```
+
+The project includes the [released JavaScript SDK archive](https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.4.3/parlay-api-0.4.3.tgz) so the local app can install the SDK directly from the checkout. Its SHA-256 digest is `96ad7de320838d433f2c660addddcb54534998afa7c4bb2694653a2190ec4172`.
 
 Switch between **Sample games** and **Empty board**. The sample includes a final score of 101–94. The second game has no score yet. Refreshing either page in fictional mode makes zero API calls.
 

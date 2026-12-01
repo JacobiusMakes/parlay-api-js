@@ -1,5 +1,3 @@
-import { ParlayAPI } from "parlay-api";
-
 const sport = "basketball_nba";
 const fakeGames = [
   {
@@ -52,6 +50,7 @@ export function makeReader(mode, key, transport = fetch) {
     if (mode === "account" && !key?.trim()) return { problem: "Set the server-side account key." };
     const sandbox = mode === "sandbox";
     const path = sandbox ? "/v1/sandbox/sports/basketball_nba/scores" : "/v4/sports/basketball_nba/scores";
+    const { ParlayAPI } = await import("parlay-api");
     const client = new ParlayAPI({
       apiKey: "", sandbox, toaCompat: !sandbox, timeout: 10000,
       fetch: (input, init) => {
