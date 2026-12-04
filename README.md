@@ -44,6 +44,19 @@ node examples/quickstart.mjs
 
 The [quickstart](examples/quickstart.mjs) prints a fictional basketball matchup and up to three bookmakers with prices for both teams. An empty board and a game missing a complete pair have separate messages. Run it without an API key. From another local project, install the built checkout with `npm install /absolute/path/to/parlay-api-js`.
 
+## Read two fictional NBA scanner responses
+
+[Download the NBA scanner starter](https://github.com/JacobiusMakes/parlay-api-js/releases/download/nba-sandbox-scanners-v1/nba-sandbox-scanners.zip) for Node.js 18 or later. Extract it and run `npm ci --offline --ignore-scripts` inside the extracted directory. The ZIP includes the published 0.5.0 SDK. The same commands work in a built source checkout.
+
+```sh
+node examples/arb_finder.mjs
+node examples/ev_scanner.mjs
+```
+
+Each script makes one public sandbox request and prints the number of fictional records and up to three matchups. The arbitrage response holds its records in the `arbs` field. The expected-value response returns an array. The examples work with an empty API key, including when a key is set in the environment.
+
+To inspect real pregame prices after the rehearsal, [open the public NBA preview](https://parlay-api.com/try?utm_source=github&utm_medium=sdk_example&utm_campaign=js_sandbox_scanners). Compare the event, bookmaker, market and team before comparing prices.
+
 ## Plan a request schedule before polling
 
 Use the free [API workload planner](https://parlay-api.com/tools/api-workload?utm_source=github&utm_medium=sdk_readme&utm_campaign=parlay-api-js)

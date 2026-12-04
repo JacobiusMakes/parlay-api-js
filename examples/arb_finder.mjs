@@ -1,15 +1,14 @@
-// Arbitrage scanner: sandbox mode by default, keyless.
-// Run: node examples/arb_finder.mjs
+// Run from the built SDK checkout: node examples/arb_finder.mjs
 import { ParlayAPI } from "parlay-api";
+import { sandboxRows, printMatchups } from "./sandbox-rows.mjs";
 
-const client = new ParlayAPI({ sandbox: true });
-
-const result = await client.arbitrage("basketball_nba", { minProfit: 0.5 });
-const arbs = Array.isArray(result) ? result : result.opportunities ?? [];
-console.log(`arbitrage opportunities: ${arbs.length}`);
-for (const arb of arbs.slice(0, 5)) {
-  console.log(JSON.stringify(arb, null, 2));
+try {
+  const client = new ParlayAPI({ sandbox: true, apiKey: "" });
+  const response = await client.arbitrage("basketball_nba");
+  const rows = sandboxRows(response, "arbs");
+  console.log(`Fictional NBA arbitrage sample: ${rows.length} ${rows.length === 1 ? "row" : "rows"}`);
+  printMatchups(rows);
+} catch (error) {
+  console.error("Could not read the NBA arbitrage sample.", error.message);
+  process.exitCode = 1;
 }
-
-// Live scanning: new ParlayAPI({ apiKey: process.env.PARLAYAPI_KEY })
-// and the same call. minProfit is a percent (0.5 means 0.5%).
