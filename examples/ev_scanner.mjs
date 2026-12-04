@@ -1,17 +1,19 @@
-// Positive-EV scanner + devig math helpers. Sandbox by default, keyless.
-// Run: node examples/ev_scanner.mjs
+// Run from the built SDK checkout: node examples/ev_scanner.mjs
 import { ParlayAPI, devig, edge, kellyStake } from "parlay-api";
+import { sandboxRows, printMatchups } from "./sandbox-rows.mjs";
 
-const client = new ParlayAPI({ sandbox: true });
-
-const result = await client.ev("basketball_nba", { minEdge: 1.0 });
-const bets = Array.isArray(result) ? result : result.opportunities ?? [];
-console.log(`+EV candidates: ${bets.length}`);
-for (const bet of bets.slice(0, 3)) {
-  console.log(JSON.stringify(bet, null, 2));
+try {
+  const client = new ParlayAPI({ sandbox: true, apiKey: "" });
+  const response = await client.ev("basketball_nba");
+  const rows = sandboxRows(response);
+  console.log(`Fictional NBA expected-value sample: ${rows.length} ${rows.length === 1 ? "row" : "rows"}`);
+  printMatchups(rows);
+} catch (error) {
+  console.error("Could not read the NBA expected-value sample.", error.message);
+  process.exitCode = 1;
 }
 
-// The math helpers work offline:
+// These separate examples use fixed numbers.
 const [fairOver, fairUnder] = devig(-110, -110);
 console.log(`\nfair probs for -110/-110: ${fairOver.toFixed(3)}/${fairUnder.toFixed(3)}`);
 console.log(`edge of +105 vs 52% fair: ${(edge(105, 0.52) * 100).toFixed(2)} pts`);
