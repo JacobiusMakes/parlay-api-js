@@ -42,7 +42,7 @@ npm run build
 node examples/quickstart.mjs
 ```
 
-The quickstart requests synthetic sandbox data without an API key. From another local project, install the built checkout with `npm install /absolute/path/to/parlay-api-js`.
+The [quickstart](examples/quickstart.mjs) prints a fictional basketball matchup and up to three bookmakers with prices for both teams. An empty board and a game missing a complete pair have separate messages. Run it without an API key. From another local project, install the built checkout with `npm install /absolute/path/to/parlay-api-js`.
 
 ## Plan a request schedule before polling
 
