@@ -22,4 +22,5 @@ jobs:
       - run: npm run build
       - run: node test/quickstart.mjs
       - run: node test/sandbox-scanners.mjs
+      - run: node test/prediction-markets.mjs
       - run: npm run test:package
