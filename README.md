@@ -1,6 +1,6 @@
 # ParlayAPI JavaScript/TypeScript client
 
-An open-source client for private sports odds research with [ParlayAPI](https://parlay-api.com). It uses native `fetch`, includes TypeScript types, and builds ESM and CommonJS modules. Live requests use your own API key and your account's credits. Available sports, bookmakers, markets and historical records vary by request.
+An open-source client for private sports odds research with [ParlayAPI](https://parlay-api.com). It uses native `fetch`, includes TypeScript types, and builds ESM and CommonJS modules. The event-market search below works without an account. Metered routes use your API key and account credits. Available sports, bookmakers, markets and historical records vary by request.
 
 ## Install in a Node.js project
 
@@ -12,6 +12,22 @@ node --input-type=module -e 'import { devig } from "parlay-api"; console.log(dev
 ```
 
 The second command runs locally and prints `[ 0.5, 0.5 ]`. The package includes CommonJS (`require("parlay-api")`), ES modules and TypeScript declarations. To try a synthetic odds board, run the [first request](#first-request).
+
+## Search Super Bowl prediction markets
+
+A search for “Super Bowl” can turn up a halftime song as well as a football contract. Read the venue, contract ID and exact question before comparing prices. Similar titles can settle on different events.
+
+[Download the Node.js search starter](https://github.com/JacobiusMakes/parlay-api-js/releases/download/event-market-search-v1/event-market-search.zip), extract it and run these commands inside its folder with Node.js 18 or later. The archive includes SDK 0.5.0.
+
+```sh
+npm ci --offline --ignore-scripts
+node examples/prediction_markets.mjs
+node examples/prediction_markets.mjs "World Series"
+```
+
+Each search makes one keyless request for up to three candidates across Kalshi and Polymarket. The output includes each venue’s response status and the price fields it supplied. A successful search can return zero candidates. A source warning leaves that venue’s coverage uncertain.
+
+To request the separate NFL sport snapshot, [get a project key](https://parlay-api.com/signup?utm_source=github&utm_medium=sdk_example&utm_campaign=event_market_search), set `PARLAYAPI_KEY` in your private environment and run `node examples/prediction_markets.mjs --nfl-snapshot`. That route is documented at one credit per request.
 
 ## Measure the margin in one quote
 
