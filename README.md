@@ -2,6 +2,25 @@
 
 An open-source client for private sports odds research with [ParlayAPI](https://parlay-api.com). It uses native `fetch`, includes TypeScript types, and builds ESM and CommonJS modules. The event-market search below works without an account. Metered routes use your API key and account credits. Available sports, bookmakers, markets and historical records vary by request.
 
+## Try the SDK in a browser
+
+[Grade the Cubs’ 8–7 Game 7 win](https://jacobiusmakes.github.io/parlayapi-notebooks/baseball-run-line/). Chicago won the moneyline. Give Chicago a run line of −1.5 and Cleveland covers instead. Change the score or edit the four fictional American prices to see which outputs move.
+
+To use the same released SDK math on a web page, paste this into an HTML file. It loads the ES module from the 0.5.0 release through a commit-pinned CDN URL. Both prices belong to the same fictional moneyline.
+
+```html
+<meta charset="utf-8">
+<output id="chicago-share"></output>
+<script type="module">
+  import { devig } from "https://cdn.jsdelivr.net/gh/JacobiusMakes/parlayapi-notebooks@190bb4278efecc8677f812f06ca6486c4f08274f/docs/baseball-run-line/parlay-api-0.5.0.js";
+  const [chicago] = devig(-150, +130);
+  document.getElementById("chicago-share").textContent =
+    "Chicago’s no-vig share: " + (100 * chicago).toFixed(1) + "%";
+</script>
+```
+
+The page displays **58.0%** with no API key or sports-data request. The calculation normalizes the two implied probabilities to sum to one.
+
 ## Install in a Node.js project
 
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
