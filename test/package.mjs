@@ -33,6 +33,8 @@ try {
   node(["runtime.cjs"], consumer);
   copyFileSync(join(root, "test", "first-errors.mjs"), join(consumer, "first-errors.mjs"));
   node(["first-errors.mjs"], consumer);
+  copyFileSync(join(root, "test", "public-preview.mjs"), join(consumer, "public-preview.mjs"));
+  node(["public-preview.mjs"], consumer);
   copyFileSync(join(root, "test", "rate-limits.mjs"), join(consumer, "rate-limits.mjs"));
   node(["rate-limits.mjs"], consumer);
   copyFileSync(join(root, "examples", "rate-limit-budget", "replay.mjs"), join(consumer, "replay.mjs"));
@@ -49,6 +51,7 @@ try {
     + 'const overround: number = marketHold([-110, -110] as const);\n'
     + 'const key: string = resolveSportKey("nba");\n'
     + 'const client: ParlayAPI = new ParlayAPI({ sandbox: true, maxRetries: 2 });\n'
+    + 'const preview: Promise<import("parlay-api").OddsPreview> = client.previewOdds("nba");\n'
     + 'const fair: [number, number] = devig(-110, -110);\n';
   for (const name of ["consumer.mts", "consumer.cts"]) writeFileSync(join(consumer, name), types);
   node([join(root, "node_modules/typescript/bin/tsc"), "--noEmit", "--strict", "--module", "node16",

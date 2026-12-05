@@ -5,16 +5,11 @@
  * the official Python SDK (pip install parlay-api). Works in Node.js 18+
  * (native fetch) and modern browsers.
  *
- * Quickstart (sandbox, no API key needed):
+ * Read the public odds sample without an account:
  *
  *   import { ParlayAPI } from "parlay-api";
- *
- *   const client = new ParlayAPI({ sandbox: true });
- *   const sports = await client.sports();
- *   const odds = await client.odds("basketball_nba", {
- *     regions: "us",
- *     markets: ["h2h", "spreads", "totals"],
- *   });
+ *   const board = await new ParlayAPI().previewOdds("nba");
+ *   console.log(board.sport_key, board.events_returned);
  *
  * With a key (free tier: 1,000 credits/month, no card):
  *
@@ -33,7 +28,7 @@ declare const process:
   | { env?: Record<string, string | undefined> }
   | undefined;
 
-export const VERSION = "0.5.0";
+export const VERSION = "0.6.0";
 
 const DEFAULT_BASE_URL = "https://parlay-api.com";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -139,6 +134,15 @@ export interface OddsEvent {
   home_team: string | null;
   away_team: string | null;
   bookmakers: Bookmaker[];
+  [extra: string]: unknown;
+}
+
+/** A public odds sample for one supported sport, including successful empty boards. */
+export interface OddsPreview {
+  demo: true;
+  sport_key: string;
+  events_returned: number;
+  events: OddsEvent[];
   [extra: string]: unknown;
 }
 
@@ -558,7 +562,8 @@ export class ParlayAPI {
     return `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
   }
 
-  private async fetchOnce(url: string, method: "GET" | "POST", jsonBody?: unknown): Promise<Response> {
+  private async fetchOnce(url: string, method: "GET" | "POST", jsonBody?: unknown,
+                          credentials?: RequestCredentials): Promise<Response> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeout);
     try {
@@ -570,6 +575,7 @@ export class ParlayAPI {
         /* ignore */
       }
       const init: RequestInit = { method, signal: controller.signal, headers };
+      if (credentials) init.credentials = credentials;
       if (jsonBody !== undefined) {
         headers["Content-Type"] = "application/json";
         init.body = JSON.stringify(jsonBody);
@@ -588,9 +594,13 @@ export class ParlayAPI {
     method: "GET" | "POST" = "GET",
     jsonBody?: unknown
   ): Promise<T> {
-    const url = this.buildUrl(path, params);
+    return this.send<T>(this.buildUrl(path, params), method, jsonBody);
+  }
+
+  private async send<T>(url: string, method: "GET" | "POST", jsonBody?: unknown,
+                        credentials?: RequestCredentials): Promise<T> {
     for (let attempt = 0; ; attempt++) {
-      const response = await this.fetchOnce(url, method, jsonBody);
+      const response = await this.fetchOnce(url, method, jsonBody, credentials);
       this._lastQuota = {
         requestsUsed: headerInt(response, "x-requests-used"),
         requestsRemaining: headerInt(response, "x-requests-remaining"),
@@ -637,6 +647,23 @@ export class ParlayAPI {
     if (this.sandbox) return this.request("/v1/sandbox/sports");
     if (this.toaCompat) return this.request("/v4/sports");
     return this.request("/v1/sports");
+  }
+
+  /** Read the public odds sample. Always uses the public route and omits credentials. */
+  async previewOdds(sportKey: string): Promise<OddsPreview> {
+    if (typeof sportKey !== "string" || !/^[a-z0-9]+(?:_[a-z0-9]+)*$/i.test(sportKey.trim())) {
+      throw new ParlayAPIError("Expected a sport key such as nba or basketball_nba.");
+    }
+    const key = resolveSportKey(sportKey.trim().toLowerCase());
+    const preview = await this.send<OddsPreview>(
+      `${this.baseUrl}/v1/try/${key}/odds`, "GET", undefined, "omit"
+    );
+    if (preview?.demo !== true || preview.sport_key !== key || !Array.isArray(preview.events) ||
+        preview.events_returned !== preview.events.length ||
+        !preview.events.every(event => event && event.sport_key === key && Array.isArray(event.bookmakers))) {
+      throw new ParlayAPIError("Unexpected public odds preview for " + key + ".");
+    }
+    return preview;
   }
 
   /**

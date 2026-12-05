@@ -2,6 +2,27 @@
 
 An open-source client for private sports odds research with [ParlayAPI](https://parlay-api.com). It uses native `fetch`, includes TypeScript types, and builds ESM and CommonJS modules. The event-market search below works without an account. Metered routes use your API key and account credits. Available sports, bookmakers, markets and historical records vary by request.
 
+## Read a public NBA moneyline from your terminal
+
+From a terminal with Node.js 18 or later, run one public odds request. The command uses the versioned SDK release and needs no account or project setup.
+
+```sh
+npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.0/parlay-api-0.6.0.tgz -- parlay-preview nba
+```
+
+The first line reports how many events the sample returned. When a team price is present, the next lines identify the matchup, event ID, bookmaker, team, American price and available market timestamp. Add `--json` to inspect the complete response. An empty sample is a successful result with zero events. An unsupported sport or rate limit exits with an error. The command makes one API request and sends no configured account key.
+
+After installing the SDK in a project, use the same public route from JavaScript or TypeScript:
+
+```js
+import { ParlayAPI } from "parlay-api";
+
+const board = await new ParlayAPI().previewOdds("nba");
+console.log(board.sport_key, board.events_returned);
+```
+
+To inspect the sample without installing Node, [open the public odds preview](https://parlay-api.com/try?utm_source=github&utm_medium=sdk_readme&utm_campaign=js_public_preview). For deterministic example data, use the [fictional sandbox](#first-request).
+
 ## Try the SDK in a browser
 
 [Grade the Cubs’ 8–7 Game 7 win](https://jacobiusmakes.github.io/parlayapi-notebooks/baseball-run-line/). Chicago won the moneyline. Give Chicago a run line of −1.5 and Cleveland covers instead. Change the score or edit the four fictional American prices to see which outputs move.
@@ -28,7 +49,7 @@ The page displays **58.0%** with no API key or sports-data request. The calculat
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.5.0/parlay-api-0.5.0.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.0/parlay-api-0.6.0.tgz
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
@@ -62,7 +83,7 @@ console.log((100 * overround).toFixed(2) + "%"); // 4.76%
 
 ## Run a Next.js scorecard
 
-The [private Next.js example](examples/next-scorecard/) renders fictional NBA
+The [private Next.js example](https://github.com/JacobiusMakes/parlay-api-js/tree/main/examples/next-scorecard) renders fictional NBA
 games and an empty board before you connect a service. A server-side SDK request
 can load one synthetic or account snapshot. Scores are matched to team names,
 and an unavailable score stays empty.
