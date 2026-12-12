@@ -25,6 +25,8 @@ To inspect the sample without installing Node, [open the public odds preview](ht
 
 ## Try the SDK in a browser
 
+[Grade three basketball player props](https://jacobiusmakes.github.io/parlayapi-notebooks/last-two-shots/). A guard has 25 points and two free throws left. [Edit the JavaScript in LiveCodes](https://livecodes.io/?config=https%3A%2F%2Fjacobiusmakes.github.io%2Fparlayapi-notebooks%2Flast-two-shots%2Fplayground.json&editor=codejar&welcome=false) and change `made` from 1 to 2. Watch the Over 26.5 switch from a loss to a win. The exercise uses fictional prices and plain JavaScript.
+
 [Grade the Cubs’ 8–7 Game 7 win](https://jacobiusmakes.github.io/parlayapi-notebooks/baseball-run-line/). Chicago won the moneyline. Give Chicago a run line of −1.5 and Cleveland covers instead. Change the score or edit the four fictional American prices to see which outputs move.
 
 [Edit and run the JavaScript in LiveCodes](https://livecodes.io/?config=https%3A%2F%2Fjacobiusmakes.github.io%2Fparlayapi-notebooks%2Fbaseball-run-line%2Fplayground.json&editor=codejar&welcome=false). Change Chicago’s score to 9 to see the run-line winner change, or set both fictional prices to −110 to get an even 50.0% share.
