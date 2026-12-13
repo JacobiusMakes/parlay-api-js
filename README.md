@@ -171,6 +171,8 @@ const [homeProbability, awayProbability] = devig(-110, -110);
 
 `toaCompat: true` selects compatible `/v4` routes for supported methods. Validate the endpoints, parameters and returned fields used by your application when migrating.
 
+[Compare NBA responses from The Odds API and ParlayAPI](https://jacobiusmakes.github.io/parlayapi-collections/same-line/). Run the [offline Node checker](https://github.com/JacobiusMakes/parlayapi-collections/tree/main/docs/same-line) on two saved JSON arrays before changing a live integration. It flags mismatched spread and total points even when the prices agree. The example uses fictional teams and requires no keys.
+
 Sandbox mode only changes methods with a sandbox route; other methods can still use live endpoints. Start with the included quickstart rather than assuming every method is keyless.
 
 ## Handling a rate-limited request
