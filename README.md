@@ -119,6 +119,43 @@ To inspect real pregame prices after the rehearsal, [open the public NBA preview
 
 ## Plan a request schedule before polling
 
+### Will one more market push a scoreboard over budget?
+
+Checking NBA moneylines every minute for six hours a night over 30 nights takes
+10,800 calls. Adding spreads to the same request can double the credits without
+adding a call. With a 20,000-credit budget, the second schedule is 1,600 over.
+
+| One US region | Calls | Estimated credits | Open in the calculator |
+| --- | ---: | ---: | --- |
+| Moneyline every minute | 10,800 | 10,800 | [Check one market](https://jacobiusmakes.github.io/parlayapi-collections/odds-api-cost/#schedule-v1/nba/1/6/30/1/h2h) |
+| Add spreads | 10,800 | 21,600 | [Check both markets](https://jacobiusmakes.github.io/parlayapi-collections/odds-api-cost/#schedule-v1/nba/1/6/30/1/h2h-spreads) |
+| Both every five minutes | 2,160 | 4,320 | [Try fewer checks](https://jacobiusmakes.github.io/parlayapi-collections/odds-api-cost/#schedule-v1/nba/5/6/30/1/h2h-spreads) |
+
+### Check a schedule in Node.js or CI
+
+Save [odds-budget.mjs](https://github.com/JacobiusMakes/parlay-api-js/blob/main/examples/odds-budget.mjs)
+in your project. It runs offline on Node.js 18+ without an install or key. Edit any
+example above and use **Copy schedule link**. Pass your monthly credit budget
+for this job and the quoted link. Never paste a key or an authenticated request.
+
+```sh
+node odds-budget.mjs 20000 'https://jacobiusmakes.github.io/parlayapi-collections/odds-api-cost/#schedule-v1/nba/5/6/30/1/h2h-spreads'
+```
+
+The example leaves **15,680 credits** in the job budget. Exit code `0` means the
+estimate fits, `1` means it exceeds the limit, and `2` means the inputs need
+correction. An over-budget run prints how many full days fit and a slower
+schedule if one fits. It leaves your job unchanged. A slower poll can miss
+short price moves.
+
+The example models league odds with one request per league per refresh and
+one credit per returned market in one region. It assumes all selected markets
+are returned each time. Check [current billing rules](https://parlay-api.com/pricing)
+and allow separately for other jobs, retries and extra pages. Player props
+and single-event calls have different costs.
+
+### Plan other workloads
+
 Use the free [API workload planner](https://parlay-api.com/tools/api-workload?utm_source=github&utm_medium=sdk_readme&utm_campaign=parlay-api-js)
 to write down your active window, refresh interval, separately polled sports,
 requests per refresh and active days. Include every required endpoint and page.
