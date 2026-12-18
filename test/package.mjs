@@ -15,6 +15,9 @@ const npm = (args, cwd) => npmCli
 
 try {
   const [pack] = JSON.parse(npm(["pack", "--json", "--ignore-scripts", "--pack-destination", consumer], root));
+  if (pack.files.some(({ path }) => /^(examples|test)\//.test(path)))
+    throw new Error("Repository examples or tests entered the SDK tarball.");
+  node(["--test", "test/nba-slate.mjs"], root);
   writeFileSync(join(consumer, "package.json"), JSON.stringify({ private: true }));
   npm(["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "./" + pack.filename], consumer);
 

@@ -23,6 +23,21 @@ console.log(board.sport_key, board.events_returned);
 
 To inspect the sample without installing Node, [open the public odds preview](https://parlay-api.com/try?utm_source=github&utm_medium=sdk_readme&utm_campaign=js_public_preview). For deterministic example data, use the [fictional sandbox](#first-request).
 
+## Which NBA games have recent moneylines at both books?
+
+A five-game preview can include games whose scheduled start has passed. In a sample captured on December 18, 2026 at 05:06:33 UTC, three starts had passed. Utah at Boston and Orlando at Brooklyn both had two-sided DraftKings and BetRivers prices in the preceding two minutes.
+
+From the [repository](https://github.com/JacobiusMakes/parlay-api-js), save one public response and run the [offline slate check](https://github.com/JacobiusMakes/parlay-api-js/blob/main/examples/nba-slate.mjs) with Node.js 18+. The example lives in the repository, outside the installed package.
+
+```sh
+npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.0/parlay-api-0.6.0.tgz -- parlay-preview nba --json > board.json &&
+  node examples/nba-slate.mjs < board.json
+```
+
+Compare `returned` with `paired`. Each game lists both books’ prices by team and market timestamps, or a reason it was skipped. The example requires a reported future start and checks timestamps against your clock. To replay a saved file, pass its actual UTC receipt time as the only argument, such as `2026-12-18T05:06:33Z`. A recent timestamp alone cannot confirm a price change, game state or availability.
+
+Need a particular game outside the five-game sample? [Start an NBA moneyline project](https://parlay-api.com/signup?next=%2Fplayground%3Fsport%3Dbasketball_nba%26markets%3Dh2h%23project&utm_source=github&utm_medium=sdk_example&utm_campaign=js_nba_slate&utm_content=upcoming_pair) and check [plan limits](https://parlay-api.com/pricing) before sending a metered request.
+
 ## Try the SDK in a browser
 
 [Grade three basketball player props](https://jacobiusmakes.github.io/parlayapi-notebooks/last-two-shots/). A guard has 25 points and two free throws left. [Edit the JavaScript in LiveCodes](https://livecodes.io/?config=https%3A%2F%2Fjacobiusmakes.github.io%2Fparlayapi-notebooks%2Flast-two-shots%2Fplayground.json&editor=codejar&welcome=false) and change `made` from 1 to 2. Watch the Over 26.5 switch from a loss to a win. The exercise uses fictional prices and plain JavaScript.
