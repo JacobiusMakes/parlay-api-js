@@ -34,6 +34,10 @@ npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases
   node examples/nba-slate.mjs < board.json
 ```
 
+Already looking at prices? [Open DraftKings and BetRivers side by side](https://jacobiusmakes.github.io/parlayapi-collections/two-books/?league=nba&vs=betrivers&via=js_slate), click **Check the NBA sample**, then **Save this sample as board.json**. From the repository root, run `node examples/nba-slate.mjs < board.json` with that file. This reuses the exact response without a second API call.
+
+Why might the browser show a payout that Node skips? The browser compares two market times up to two minutes apart. The Node example checks the age of each price against your clock. Two quotes posted five seconds apart can both be too old by the time you run the script.
+
 Compare `returned` with `paired`. Each game lists both books’ prices by team and market timestamps, or a reason it was skipped. The example requires a reported future start and checks timestamps against your clock. To replay a saved file, pass its actual UTC receipt time as the only argument, such as `2026-12-18T05:06:33Z`. A recent timestamp alone cannot confirm a price change, game state or availability.
 
 Need a particular game outside the five-game sample? [Start an NBA moneyline project](https://parlay-api.com/signup?next=%2Fplayground%3Fsport%3Dbasketball_nba%26markets%3Dh2h%23project&utm_source=github&utm_medium=sdk_example&utm_campaign=js_nba_slate&utm_content=upcoming_pair) and check [plan limits](https://parlay-api.com/pricing) before sending a metered request.
