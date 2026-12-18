@@ -169,6 +169,12 @@ are returned each time. Check [current billing rules](https://parlay-api.com/pri
 and allow separately for other jobs, retries and extra pages. Player props
 and single-event calls have different costs.
 
+### Do the ticker and table request the same odds?
+
+[Share one pending NBA board read](https://github.com/JacobiusMakes/parlay-api-js/tree/main/examples/share-board) across both panels.
+Run the fictional example offline in Node.js 18+ or [try it in your browser](https://jacobiusmakes.github.io/parlayapi-collections/odds-request-audit/#share-board).
+Each panel gets its own copy. A later refresh starts a new read.
+
 ### Plan other workloads
 
 Use the free [API workload planner](https://parlay-api.com/tools/api-workload?utm_source=github&utm_medium=sdk_readme&utm_campaign=parlay-api-js)
