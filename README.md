@@ -74,7 +74,7 @@ npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
-The second command runs locally and prints `[ 0.5, 0.5 ]`. The package includes CommonJS (`require("parlay-api")`), ES modules and TypeScript declarations. To try a synthetic odds board, run the [first request](#first-request).
+The second command runs locally and prints `[ 0.5, 0.5 ]`. The package includes CommonJS (`require("parlay-api")`), ES modules and TypeScript declarations. To try a synthetic odds board, run the [first request](#first-request). Already have a key? [Check one NBA moneyline](#check-your-first-nba-moneyline-with-your-own-key).
 
 ## Search Super Bowl prediction markets
 
@@ -212,11 +212,104 @@ console.log(odds[0]?.bookmakers ?? []);
 
 Use a short league name such as `nba`, `nfl`, `mlb`, `nhl` or `epl` anywhere the client takes a sport key. For example, `client.odds("nba")` requests `basketball_nba`. The exported `SPORT_ALIASES` table lists the mappings. The full `mma` key retains its all-competitions meaning.
 
-When the sandbox returns the fields you need, [create a free account](https://parlay-api.com/signup?utm_source=github&utm_medium=sdk_readme&utm_campaign=js_prebuilt_install) to get your own API key. Keep the key in your private server or local environment.
+### Check your first NBA moneyline with your own key
+
+[Create an account](https://parlay-api.com/signup?utm_source=github&utm_medium=sdk_readme&utm_campaign=js_prebuilt_install) or use your existing key. Save it privately when it appears. With the [SDK installed](#install-in-a-nodejs-project), save the next block as `nba-check.mjs` in your project. Keep the key out of this file.
+
+This script requests pregame NBA moneylines in one US region. Budget **one credit**, even for an empty result. The example sends the key in a header and leaves it out of the URL. It prints the first two-sided price pair it finds and the market’s reported update time when available.
 
 ```js
-const client = new ParlayAPI({ apiKey: process.env.PARLAYAPI_KEY });
+import { ParlayAPI } from "parlay-api";
+const key = process.env.PARLAYAPI_KEY;
+if (!key || /\s/.test(key)) {
+  console.error("Use the hidden prompt in the README to supply one key.");
+  process.exit(1);
+}
+const client = new ParlayAPI({
+  apiKey: "", maxRetries: 0,
+  fetch(url, init) {
+    if (new URL(url).origin !== "https://parlay-api.com") throw Error();
+    const headers = new Headers(init.headers);
+    headers.set("X-API-Key", key);
+    return fetch(url, { ...init, headers, redirect: "error" });
+  }
+});
+try {
+  const games = await client.odds("nba", { regions: "us", markets: ["h2h"], includeLive: false });
+  if (!Array.isArray(games) || !games.every(g =>
+    g?.sport_key === "basketball_nba" && Array.isArray(g.bookmakers)
+  )) throw Error();
+  let found = false;
+  search: for (const game of games) {
+    const teams = [game.away_team, game.home_team];
+    if (!teams.every(t => typeof t === "string" && t.trim()) || teams[0] === teams[1]) continue;
+    for (const book of game.bookmakers) {
+      if (typeof book?.key !== "string" || !book.key.trim() || !Array.isArray(book.markets)) continue;
+      const market = book.markets.find(m => m?.key === "h2h");
+      const rows = market?.outcomes;
+      if (!Array.isArray(rows) || rows.length !== 2) continue;
+      const prices = teams.map(t => rows.find(r => r?.name === t)?.price);
+      if (!prices.every(p => Number.isSafeInteger(p) && Math.abs(p) >= 100)) continue;
+      console.log(book.key, teams[0], prices[0], "at", teams[1], prices[1]);
+      console.log("Market update:", market.last_update || "unavailable");
+      found = true;
+      break search;
+    }
+  }
+  if (!found) console.log(games.length ? "No complete two-team moneyline found." : "Zero games returned.");
+} catch (e) {
+  console.error(e?.status ? "HTTP " + e.status : "Could not verify the NBA response.");
+  process.exitCode = 1;
+}
 ```
+
+If your local environment already sets your own `PARLAYAPI_KEY`, run `node nba-check.mjs` once. Otherwise, use the hidden prompt instead.
+
+<details>
+<summary>Run with a hidden key prompt on macOS or Linux</summary>
+
+Paste this whole block into an interactive Bash or Zsh terminal in that folder. Enter your key only at the `ParlayAPI key (hidden):` prompt. Leave it blank to cancel. The command sets the key for this Node process only.
+
+```bash
+(
+  set +x
+  if [[ ! -t 0 ]] || ! command -v node >/dev/null; then
+    echo "Open a terminal with Node.js 18 or later." >&2
+    exit 1
+  fi
+  if [[ ! -f nba-check.mjs ]]; then
+    echo "Open the folder containing nba-check.mjs." >&2
+    exit 1
+  fi
+  tty_mode=$(stty -g) || exit 1
+  trap 'stty "$tty_mode"' EXIT
+  trap 'exit 1' INT HUP TERM
+  stty -echo || exit 1
+  printf "ParlayAPI key (hidden): " >&2
+  IFS= read -rs key || exit 1
+  stty "$tty_mode" || exit 1
+  trap - EXIT INT HUP TERM
+  printf "\n" >&2
+  if [[ -z "$key" || "$key" == *[[:space:]]* ]]; then
+    echo "Stopped before sending a request." >&2
+    exit 1
+  fi
+  PARLAYAPI_KEY="$key" node nba-check.mjs
+)
+```
+
+</details>
+
+A line such as `demo_book Comets 125 at Owls -140` means both teams had prices at the same book in that response. Those names and prices are fictional. Check the event and market timestamps before relying on a quote. A successful empty list is different from an error. On HTTP 429, stop and check your rate limit before another request.
+
+**Building a private tracker?** One US moneyline market for four hours on 30 nights comes to the following monthly totals.
+
+| Time between checks | Credits used | Monthly plan and allowance |
+| --- | ---: | --- |
+| 1 minute | 7,200 | [Starter · 20,000 credits](https://parlay-api.com/signup?tier=starter&billing_interval=month&utm_source=github&utm_medium=sdk_readme&utm_campaign=node_nba_tracker&utm_content=minute_starter) |
+| 15 seconds | 28,800 | [Pro · 100,000 credits](https://parlay-api.com/signup?tier=pro&billing_interval=month&utm_source=github&utm_medium=sdk_readme&utm_campaign=node_nba_tracker&utm_content=quarter_minute_pro) |
+
+The script runs once. These estimates assume you schedule repeated checks against a full monthly allowance and exclude retries and other usage. [Compare current plans](https://parlay-api.com/pricing). Polling more often does not guarantee new prices.
 
 Keep keys out of browser bundles and public repositories. This client does not grant permission to redistribute the underlying data publicly. See [API documentation](https://parlay-api.com/docs) for current endpoint availability, pricing and access requirements.
 
