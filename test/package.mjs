@@ -36,6 +36,9 @@ try {
   node(["runtime.cjs"], consumer);
   copyFileSync(join(root, "test", "first-errors.mjs"), join(consumer, "first-errors.mjs"));
   node(["first-errors.mjs"], consumer);
+  copyFileSync(join(root, "README.md"), join(consumer, "README.md"));
+  copyFileSync(join(root, "test", "nba-balance.mjs"), join(consumer, "nba-balance.mjs"));
+  node(["nba-balance.mjs"], consumer);
   copyFileSync(join(root, "test", "public-preview.mjs"), join(consumer, "public-preview.mjs"));
   node(["public-preview.mjs"], consumer);
   copyFileSync(join(root, "test", "rate-limits.mjs"), join(consumer, "rate-limits.mjs"));
