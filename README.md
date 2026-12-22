@@ -219,19 +219,23 @@ Use a short league name such as `nba`, `nfl`, `mlb`, `nhl` or `epl` anywhere the
 This script requests pregame NBA moneylines in one US region. Budget **one credit**, even for an empty result. The example sends the key in a header and leaves it out of the URL. It prints the first two-sided price pair it finds and the market’s reported update time when available.
 
 ```js
-import { ParlayAPI } from "parlay-api";
+import { ParlayAPI, CreditLimitExceededError } from "parlay-api";
 const key = process.env.PARLAYAPI_KEY;
 if (!key || /\s/.test(key)) {
   console.error("Use the hidden prompt in the README to supply one key.");
   process.exit(1);
 }
+const billing = "https://parlay-api.com/dashboard/billing";
+let balance;
 const client = new ParlayAPI({
   apiKey: "", maxRetries: 0,
-  fetch(url, init) {
+  async fetch(url, init) {
     if (new URL(url).origin !== "https://parlay-api.com") throw Error();
     const headers = new Headers(init.headers);
     headers.set("X-API-Key", key);
-    return fetch(url, { ...init, headers, redirect: "error" });
+    const response = await fetch(url, { ...init, headers, redirect: "error" });
+    balance = response.headers.get("x-requests-remaining");
+    return response;
   }
 });
 try {
@@ -257,8 +261,30 @@ try {
     }
   }
   if (!found) console.log(games.length ? "No complete two-team moneyline found." : "Zero games returned.");
+  if (/^[0-9]+$/.test(balance) && Number.isSafeInteger(Number(balance))) {
+    console.log("Credits left on this response:", balance);
+    for (const seconds of [600, 60, 15]) {
+      const perNight = 4 * 3600 / seconds;
+      const nights = Math.min(30, Math.floor(Number(balance) / perNight));
+      console.log(seconds + "s checks:", nights + "/30 four-hour nights at one credit per check");
+    }
+    if (Number(balance) < 720) console.log("Review usage before scheduling more checks:", billing);
+  } else {
+    console.log("Remaining credits unknown. Check usage:", billing);
+  }
 } catch (e) {
-  console.error(e?.status ? "HTTP " + e.status : "Could not verify the NBA response.");
+  const status = e?.status;
+  if (e instanceof CreditLimitExceededError) {
+    console.error("HTTP 403: wait for the credit reset or review plans:", billing);
+  } else if (status === 402) {
+    console.error("HTTP 402: review your account billing:", billing);
+  } else if (status === 403) {
+    console.error("HTTP 403: check access for this key and route.");
+  } else if (status === 429) {
+    console.error("HTTP 429: stop polling and check your rate limit.");
+  } else {
+    console.error(status ? "HTTP " + status : "Could not verify the NBA response.");
+  }
   process.exitCode = 1;
 }
 ```
@@ -302,14 +328,21 @@ Paste this whole block into an interactive Bash or Zsh terminal in that folder. 
 
 A line such as `demo_book Comets 125 at Owls -140` means both teams had prices at the same book in that response. Those names and prices are fictional. Check the event and market timestamps before relying on a quote. A successful empty list is different from an error. On HTTP 429, stop and check your rate limit before another request.
 
-**Building a private tracker?** One US moneyline market for four hours on 30 nights comes to the following monthly totals.
+#### How many nights will my balance cover?
+
+The same response can tell you how much polling fits. With 960 credits left, you can cover **four full nights** at one check per minute or **one night** at 15 seconds. Slowing to ten minutes covers all 30 nights with 240 credits to spare. The script reads the remaining balance from the response header without a second API call.
+
+Use this as a budget for one US NBA moneyline market at one credit per check, four hours per night. It ignores resets and assumes no other use. For an existing account, [check billing and usage](https://parlay-api.com/dashboard/billing) before changing plans. A rate limit calls for slower requests. A generic access refusal alone cannot tell you whether you need more credits.
+
+**Starting a new private tracker?** These options cover 30 nights from a full allowance.
 
 | Time between checks | Credits used | Monthly plan and allowance |
 | --- | ---: | --- |
-| 1 minute | 7,200 | [Starter · 20,000 credits](https://parlay-api.com/signup?tier=starter&billing_interval=month&utm_source=github&utm_medium=sdk_readme&utm_campaign=node_nba_tracker&utm_content=minute_starter) |
-| 15 seconds | 28,800 | [Pro · 100,000 credits](https://parlay-api.com/signup?tier=pro&billing_interval=month&utm_source=github&utm_medium=sdk_readme&utm_campaign=node_nba_tracker&utm_content=quarter_minute_pro) |
+| 10 minutes | 720 | [Free · 1,000 credits](https://parlay-api.com/signup?utm_source=github&utm_medium=sdk_readme&utm_campaign=node_nba_balance&utm_content=ten_min_free) |
+| 1 minute | 7,200 | [Starter · 20,000 credits](https://parlay-api.com/signup?tier=starter&billing_interval=month&utm_source=github&utm_medium=sdk_readme&utm_campaign=node_nba_balance&utm_content=minute_starter) |
+| 15 seconds | 28,800 | [Pro · 100,000 credits](https://parlay-api.com/signup?tier=pro&billing_interval=month&utm_source=github&utm_medium=sdk_readme&utm_campaign=node_nba_balance&utm_content=quarter_minute_pro) |
 
-The script runs once. These estimates assume you schedule repeated checks against a full monthly allowance and exclude retries and other usage. [Compare current plans](https://parlay-api.com/pricing). Polling more often does not guarantee new prices.
+The script runs once. [Adjust the one-minute schedule](https://jacobiusmakes.github.io/parlayapi-collections/odds-api-cost/#schedule-v1/nba/1/4/30/1/h2h) to match your hours and active days. Leave room for retries and other requests. [Compare current plans](https://parlay-api.com/pricing). Polling more often does not guarantee new prices.
 
 Keep keys out of browser bundles and public repositories. This client does not grant permission to redistribute the underlying data publicly. See [API documentation](https://parlay-api.com/docs) for current endpoint availability, pricing and access requirements.
 
