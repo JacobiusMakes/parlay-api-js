@@ -1,5 +1,28 @@
 # ParlayAPI JavaScript/TypeScript client
 
+TypeScript and JavaScript SDK for ParlayAPI: sports odds and player props (including PrizePicks, Underdog, DraftKings and FanDuel) from about 30 sportsbooks, exchanges and fantasy apps.
+
+Free 1,000 credits a month, no card. Starter is $5 a month for 20,000 credits ([all plans](https://parlay-api.com/pricing)).
+
+```sh
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.0/parlay-api-0.6.0.tgz
+```
+
+```js
+import { ParlayAPI } from "parlay-api";
+
+const client = new ParlayAPI({ sandbox: true }); // made-up sample data, no key
+const games = await client.odds("nba");
+const props = await client.props("nba");
+console.log(games.length, "games,", props.length, "prop rows");
+```
+
+For real odds, remove `sandbox: true` and set `PARLAYAPI_KEY` ([free key](https://parlay-api.com/signup)). Using an AI assistant instead? The [MCP server](https://github.com/JacobiusMakes/parlay-api-mcp#claude-code) connects to Claude Code with one command.
+
+Not included: live Pinnacle odds (a delayed pregame feed only), in-play bet365 or Caesars, Kalshi game prices for NBA, NFL, NHL or college games, and bet placement.
+
+## About this client
+
 An open-source client for private sports odds research with [ParlayAPI](https://parlay-api.com). It uses native `fetch`, includes TypeScript types, and builds ESM and CommonJS modules. The event-market search below works without an account. Metered routes use your API key and account credits. Available sports, bookmakers, markets and historical records vary by request.
 
 ## Read a public NBA moneyline from your terminal
