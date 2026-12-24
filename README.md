@@ -19,6 +19,8 @@ console.log(games.length, "games,", props.length, "prop rows");
 
 For real odds, remove `sandbox: true` and set `PARLAYAPI_KEY` ([free key](https://parlay-api.com/signup)). Using an AI assistant instead? The [MCP server](https://github.com/JacobiusMakes/parlay-api-mcp#claude-code) connects to Claude Code with one command.
 
+A league with no games right now, such as MLB in December, answers with an empty list that costs no credits.
+
 Not included: live Pinnacle odds (a delayed pregame feed only), in-play bet365 or Caesars, Kalshi game prices for NBA, NFL, NHL or college games, and bet placement.
 
 ## About this client

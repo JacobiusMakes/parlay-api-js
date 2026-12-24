@@ -48,8 +48,17 @@ for (const Client of [ParlayAPI, require("parlay-api").ParlayAPI]) {
   body=[];
   await client.odds("nba");
   const normal = new URL(calls.at(-1).url);
-  assert.equal(normal.searchParams.get("apiKey"),"dummy-account-key");
+  assert(!normal.href.includes("dummy-account-key"));
+  assert.equal(new Headers(calls.at(-1).init.headers).get("x-api-key"),"dummy-account-key");
   assert.equal(calls.at(-1).init.credentials,undefined);
+  const sent=calls.length;
+  client.apiKey="dummy-account-key\nsecond-line";
+  await assert.rejects(()=>client.odds("nba"),
+    error=>error.name==="InvalidAPIKeyError" && !error.message.includes("dummy-account-key"));
+  assert.equal(calls.length,sent);
+  client.apiKey=" dummy-account-key\n";
+  await client.odds("nba");
+  assert.equal(new Headers(calls.at(-1).init.headers).get("x-api-key"),"dummy-account-key");
 }
 const mock = join(process.cwd(),"preview-fixture.cjs");
 writeFileSync(mock, `
@@ -77,7 +86,8 @@ assert.match(sample.stdout,/Comets @ Owls \(fictional-final\)/);
 assert.match(sample.stdout,/north · h2h · Owls -115/);
 assert.match(sample.stdout,/Market timestamp: unreported/);
 assert.deepEqual(JSON.parse(cli(["nba","--json"],full).stdout),full);
-assert.match(cli(["nba"],empty).stdout,/0 events returned/);
+assert.match(cli(["nba"],empty).stdout,/0 events returned\nNo games in this sample/);
+assert.match(cli(["nba"],{...empty,empty_note:"Fictional season note."}).stdout,/Fictional season note\./);
 const incomplete=cli([], {...full,events:[{...event,bookmakers:[]}]});
 assert.equal(incomplete.status,0);assert.match(incomplete.stdout,/No identified team moneyline price/);
 for(const status of [400,429,503]){

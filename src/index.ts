@@ -15,8 +15,8 @@
  *
  *   const client = new ParlayAPI({ apiKey: "YOUR_KEY" });
  *   const props = await client.props("basketball_nba", {
- *     markets: ["player_strikeouts", "player_total_bases"],
- *     bookmakers: ["draftkings", "pinnacle", "fanduel"],
+ *     markets: ["player_points", "player_rebounds"],
+ *     bookmakers: ["draftkings", "fanduel"],
  *   });
  *
  * Migrating from the-odds-api: pass `toaCompat: true` and the client calls
@@ -546,7 +546,6 @@ export class ParlayAPI {
 
   private buildUrl(path: string, params?: Params): string {
     const search = new URLSearchParams();
-    if (this.apiKey) search.set("apiKey", this.apiKey);
     for (const [key, value] of Object.entries(params ?? {})) {
       if (value === null || value === undefined || value === "") continue;
       if (Array.isArray(value)) {
@@ -564,6 +563,11 @@ export class ParlayAPI {
 
   private async fetchOnce(url: string, method: "GET" | "POST", jsonBody?: unknown,
                           credentials?: RequestCredentials): Promise<Response> {
+    // Refuse an unusable key here: a runtime header error would repeat its value.
+    const key = this.apiKey.trim();
+    if (credentials !== "omit" && !/^[\x21-\x7e]*$/.test(key)) {
+      throw new InvalidAPIKeyError("The API key contains spaces or other characters a key cannot have.");
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeout);
     try {
@@ -576,6 +580,9 @@ export class ParlayAPI {
       }
       const init: RequestInit = { method, signal: controller.signal, headers };
       if (credentials) init.credentials = credentials;
+      // The key travels in a header so it stays out of URLs, logs and history.
+      // The public preview ("omit") never sends it.
+      if (key && credentials !== "omit") headers["X-API-Key"] = key;
       if (jsonBody !== undefined) {
         headers["Content-Type"] = "application/json";
         init.body = JSON.stringify(jsonBody);
@@ -721,8 +728,8 @@ export class ParlayAPI {
   /* ---------------- historical ---------------- */
 
   /**
-   * Historical odds snapshot for an ISO-8601 date. Closing-line history
-   * goes back to 2005 for game lines.
+   * Historical odds snapshot for an ISO-8601 date. Coverage varies by sport
+   * and date, and how far back you can ask depends on your plan.
    */
   historicalOdds(
     sportKey: string,
@@ -743,7 +750,9 @@ export class ParlayAPI {
   }
 
   /**
-   * Historical closing odds (game lines from 2005, props since 2022).
+   * Historical closing odds. NFL game lines start in September 2006; player
+   * prop closing lines for NBA, MLB and NHL start in April 2026. Coverage
+   * varies, and how far back you can ask depends on your plan.
    * Filter by season, date range, bookmakers, or player.
    */
   closingOdds(
@@ -997,7 +1006,8 @@ export class ParlayAPI {
 
   /**
    * Build the WebSocket URL for a sport's live odds stream. Connect with
-   * any standard WS client. On connect the server sends the full current
+   * any standard WS client. The URL carries your key (browser WebSockets
+   * cannot set headers), so keep it out of logs. On connect the server sends the full current
    * snapshot, then pushes frames as prices change.
    *
    * WebSocket and SSE streaming require Business tier or above.

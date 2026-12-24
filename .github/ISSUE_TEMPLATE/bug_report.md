@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something broken? Report it. Confirmed bugs usually get a fix the same day.
+about: Something broken? Report it. Leave your API key out.
 labels: bug
 ---
 

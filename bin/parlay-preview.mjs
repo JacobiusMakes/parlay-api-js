@@ -44,6 +44,9 @@ if (args.length === 1 && args[0] === "--help") {
           market.last_update : "unreported");
       } else if (preview.events_returned > 0) {
         console.log("No identified team moneyline price in this sample.");
+      } else {
+        console.log(typeof preview.empty_note === "string" && preview.empty_note.trim() ? preview.empty_note :
+          "No games in this sample. The league may be between games or out of season; try another sport.");
       }
     }
   } catch (error) {

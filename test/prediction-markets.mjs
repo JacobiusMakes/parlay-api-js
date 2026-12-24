@@ -35,7 +35,8 @@ for (const fixture of cases) {
       assert.equal(url.searchParams.get("sources"), "kalshi,polymarket");
       if (args[0] === "--nfl-snapshot") {
         assert.equal(url.pathname, "/v1/prediction-markets/americanfootball_nfl");
-        assert.equal(url.searchParams.get("apiKey"), "test-only-key");
+        assert.equal(url.searchParams.has("apiKey"), false);
+        assert.equal(new Headers(options.headers).get("x-api-key"), "test-only-key");
       } else {
         assert.equal(url.pathname, "/v1/prediction-markets/search");
         assert.equal(url.searchParams.get("q"), args[0] ?? "Super Bowl");
