@@ -20,8 +20,8 @@
  *   });
  *
  * Migrating from the-odds-api: pass `toaCompat: true` and the client calls
- * the /v4 the-odds-api compatible paths (identical paths and response
- * shapes). The default /v1 paths return the same shapes.
+ * compatible /v4 paths for supported methods. Check the endpoints and fields
+ * your application uses before you switch.
  */
 
 declare const process:
@@ -205,8 +205,7 @@ export interface ParlayAPIOptions {
   sandbox?: boolean;
   /**
    * the-odds-api compatibility mode: route sports/odds/events/scores and
-   * historicalOdds through the /v4 paths that mirror the-odds-api's URL
-   * scheme exactly. Response shapes are identical either way.
+   * historicalOdds through compatible /v4 paths.
    */
   toaCompat?: boolean;
   /** Bring-your-own fetch (for tests or exotic runtimes). */
@@ -239,7 +238,7 @@ export interface PropsOptions {
 }
 
 export interface ArbitrageOptions {
-  /** Minimum guaranteed profit in percent, e.g. 1.5 for 1.5%. */
+  /** Minimum calculated profit in percent, e.g. 1.5 for 1.5%. */
   minProfit?: number;
   excludeExchanges?: boolean;
   markets?: string | ReadonlyArray<string>;
@@ -247,7 +246,11 @@ export interface ArbitrageOptions {
 }
 
 export interface EvOptions {
-  /** Sharp book whose no-vig line anchors the fair price. Default pinnacle. */
+  /**
+   * Preferred book whose no-vig line anchors the fair price. The value sent
+   * by default, "pinnacle", is not served, so another book from the service's
+   * fallback list is used. The response names it in sharp_book.bookmaker.
+   */
   sharpBook?: string;
   /** Minimum edge in percent, e.g. 3 for 3%. */
   minEdge?: number;
@@ -564,7 +567,7 @@ export class ParlayAPI {
   private async fetchOnce(url: string, method: "GET" | "POST", jsonBody?: unknown,
                           credentials?: RequestCredentials): Promise<Response> {
     // Refuse an unusable key here: a runtime header error would repeat its value.
-    const key = this.apiKey.trim();
+    const key = (this.apiKey ?? "").trim();
     if (credentials !== "omit" && !/^[\x21-\x7e]*$/.test(key)) {
       throw new InvalidAPIKeyError("The API key contains spaces or other characters a key cannot have.");
     }
@@ -572,11 +575,11 @@ export class ParlayAPI {
     const timer = setTimeout(() => controller.abort(), this.timeout);
     try {
       const headers: Record<string, string> = { Accept: "application/json" };
-      // Browsers refuse to set User-Agent; Node honors it.
-      try {
+      // Not in web pages or web workers: a browser that sends a custom
+      // User-Agent asks for it in the CORS preflight, which can be refused.
+      const runtime = globalThis as { document?: unknown; WorkerGlobalScope?: unknown };
+      if (runtime.document === undefined && runtime.WorkerGlobalScope === undefined) {
         headers["User-Agent"] = this.userAgent;
-      } catch {
-        /* ignore */
       }
       const init: RequestInit = { method, signal: controller.signal, headers };
       if (credentials) init.credentials = credentials;
@@ -842,7 +845,7 @@ export class ParlayAPI {
   /* ---------------- value hunting ---------------- */
 
   /**
-   * Guaranteed-profit arbitrage opportunities across books, including
+   * Calculated arbitrage opportunities across books, including
    * 3-way (home/draw/away) soccer markets. minProfit is a percent.
    */
   arbitrage(
@@ -860,8 +863,10 @@ export class ParlayAPI {
   }
 
   /**
-   * Positive-EV bets vs a sharp book's no-vig fair line (default
-   * Pinnacle). minEdge is a percent, e.g. 3 for 3%.
+   * Positive-EV bets against a baseline book's no-vig fair line. The
+   * sharpBook value sent by default, "pinnacle", is not served, so another
+   * book is used and named in sharp_book.bookmaker. minEdge is a percent,
+   * e.g. 3 for 3%.
    */
   ev(
     sportKey: string,
@@ -960,8 +965,8 @@ export class ParlayAPI {
   }
 
   /**
-   * The +EV bets worth making right now, ranked and scoped to books
-   * you can bet at, plus edge alerts. Costs 10 credits.
+   * Bets ranked by calculated edge and scoped to books you can bet at,
+   * plus edge alerts. Costs 10 credits.
    */
   bestBets(
     sportKey: string,
@@ -1016,7 +1021,8 @@ export class ParlayAPI {
     sportKey = resolveSportKey(sportKey);
     const scheme = this.baseUrl.startsWith("https") ? "wss" : "ws";
     const host = this.baseUrl.split("://", 2)[1];
-    const key = this.apiKey ? `?apiKey=${encodeURIComponent(this.apiKey)}` : "";
+    const apiKey = (this.apiKey ?? "").trim();
+    const key = apiKey ? `?apiKey=${encodeURIComponent(apiKey)}` : "";
     return `${scheme}://${host}/ws/odds/${sportKey}${key}`;
   }
 
@@ -1176,7 +1182,7 @@ function throwForStatus(status: number, raw: string): never {
   throw new ParlayAPIError(msg === `HTTP ${status}` ? msg : `HTTP ${status}: ${msg}`, status);
 }
 
-/** Drop-in alias for the-odds-api migrations. */
+/** OddsAPI is another name for ParlayAPI. */
 export { ParlayAPI as OddsAPI };
 
 export default ParlayAPI;

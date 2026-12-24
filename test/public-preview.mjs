@@ -59,6 +59,15 @@ for (const Client of [ParlayAPI, require("parlay-api").ParlayAPI]) {
   client.apiKey=" dummy-account-key\n";
   await client.odds("nba");
   assert.equal(new Headers(calls.at(-1).init.headers).get("x-api-key"),"dummy-account-key");
+  assert(client.websocketUrl("nba").endsWith("?apiKey=dummy-account-key"));
+  assert(new Headers(calls.at(-1).init.headers).has("user-agent"));
+  globalThis.document={};
+  try { await client.odds("nba"); } finally { delete globalThis.document; }
+  assert(!new Headers(calls.at(-1).init.headers).has("user-agent"));
+  client.apiKey=undefined;
+  await client.odds("nba");
+  assert(!new Headers(calls.at(-1).init.headers).has("x-api-key"));
+  assert(!client.websocketUrl("nba").includes("?"));
 }
 const mock = join(process.cwd(),"preview-fixture.cjs");
 writeFileSync(mock, `

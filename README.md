@@ -19,7 +19,7 @@ console.log(games.length, "games,", props.length, "prop rows");
 
 For real odds, remove `sandbox: true` and set `PARLAYAPI_KEY` ([free key](https://parlay-api.com/signup)). Using an AI assistant instead? The [MCP server](https://github.com/JacobiusMakes/parlay-api-mcp#claude-code) connects to Claude Code with one command.
 
-A league with no games right now, such as MLB in December, answers with an empty list that costs no credits.
+A league between seasons, such as MLB in December, answers with an empty list that costs no credits.
 
 Not included: live Pinnacle odds (a delayed pregame feed only), in-play bet365 or Caesars, Kalshi game prices for NBA, NFL, NHL or college games, and bet placement.
 
@@ -241,7 +241,7 @@ Use a short league name such as `nba`, `nfl`, `mlb`, `nhl` or `epl` anywhere the
 
 [Create an account](https://parlay-api.com/signup?utm_source=github&utm_medium=sdk_readme&utm_campaign=js_prebuilt_install) or use your existing key. Save it privately when it appears. With the [SDK installed](#install-in-a-nodejs-project), save the next block as `nba-check.mjs` in your project. Keep the key out of this file.
 
-This script requests pregame NBA moneylines in one US region. Budget **one credit**, even for an empty result. The example sends the key in a header and leaves it out of the URL. It prints the first two-sided price pair it finds and the market’s reported update time when available.
+This script requests pregame NBA moneylines in one US region. Budget **one credit** for each run. The example sends the key in a header and leaves it out of the URL. It prints the first two-sided price pair it finds and the market’s reported update time when available.
 
 ```js
 import { ParlayAPI, CreditLimitExceededError } from "parlay-api";
