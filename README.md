@@ -155,7 +155,7 @@ node examples/arb_finder.mjs
 node examples/ev_scanner.mjs
 ```
 
-Each script makes one public sandbox request and prints the number of fictional records and up to three matchups. The arbitrage response holds its records in the `arbs` field. The expected-value response returns an array. The examples work with an empty API key, including when a key is set in the environment.
+Each script makes one public sandbox request and prints the number of fictional records and up to three matchups. The arbitrage and expected-value responses are both arrays. The examples work with an empty API key, including when a key is set in the environment.
 
 To inspect real pregame prices after the rehearsal, [open the public NBA preview](https://parlay-api.com/try?utm_source=github&utm_medium=sdk_example&utm_campaign=js_sandbox_scanners). Compare the event, bookmaker, market and team before comparing prices.
 

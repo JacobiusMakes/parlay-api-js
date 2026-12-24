@@ -14,7 +14,7 @@
  * With a key (free tier: 1,000 credits/month, no card):
  *
  *   const client = new ParlayAPI({ apiKey: "YOUR_KEY" });
- *   const props = await client.props("baseball_mlb", {
+ *   const props = await client.props("basketball_nba", {
  *     markets: ["player_strikeouts", "player_total_bases"],
  *     bookmakers: ["draftkings", "pinnacle", "fanduel"],
  *   });
