@@ -68,12 +68,10 @@ async function read(webSocket) {
 tests["a refused stream says why"] = async () => {
   await assert.rejects(read(socket(4001, "Streaming needs Business tier or above")), /4001.*Business tier/);
   await assert.rejects(read(socket(1008, "Invalid API key")), /1008.*Invalid API key/);
-  assert.deepEqual(await read(socket(1001, "restart", ['{"type":"connected"}'])), ["connected"]);
   assert.deepEqual(await read(socket(1000, "", ['{"type":"connected"}'])), ["connected"]);
 };
 
-tests["a dropped stream is opened again"] = async () => {
-  const closes = [1006, 1012, 1000];
+async function dropsThenEnds(closes) {
   let opened = 0;
   const dropping = class {
     constructor() {
@@ -90,9 +88,12 @@ tests["a dropped stream is opened again"] = async () => {
     send() {}
     close() {}
   };
-  assert.deepEqual(await read(dropping), ["initial_state", "initial_state", "initial_state"]);
-  assert.equal(opened, 3);
-};
+  assert.deepEqual(await read(dropping), Array(closes.length).fill("initial_state"));
+  assert.equal(opened, closes.length);
+}
+// two waits of 1 s each, inside the 3 s limit of one test
+tests["a dropped stream is opened again"] = () => dropsThenEnds([1006, 1012, 1000]);
+tests["a stream closed as going away, or with no code, is opened again"] = () => dropsThenEnds([1001, 1005, 1000]);
 
 tests["PropRow names the live fields"] = async () => {
   const types = readFileSync(new URL("../dist/types/index.d.ts", import.meta.url), "utf8");

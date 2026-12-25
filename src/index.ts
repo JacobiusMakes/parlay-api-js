@@ -1087,11 +1087,11 @@ export class ParlayAPI {
    *     console.log(frame);
    *   }
    *
-   * A dropped connection (close 1006, 1011, 1012 or 1013) is opened again
+   * A dropped connection (close 1001, 1005, 1006, 1011, 1012 or 1013) is opened again
    * after 1 s, doubling to 30 s. Each new connection starts with "connected"
    * and a fresh "initial_state": replace what you stored with it. A refusal
    * (key, plan, credits, connection cap, filter) throws. A normal close
-   * (1000, 1001) ends the loop. Pass reconnect: false to end on a drop.
+   * (1000) ends the loop. Pass reconnect: false to end on a drop.
    */
   async *streamOdds(
     sportKey: string,
@@ -1194,7 +1194,7 @@ export class ParlayAPI {
           /* ignore */
         }
       }
-      if (options.reconnect === false || ![1006, 1011, 1012, 1013].includes(code)) return;
+      if (options.reconnect === false || ![1001, 1005, 1006, 1011, 1012, 1013].includes(code)) return;
       await pause();
     }
   }
