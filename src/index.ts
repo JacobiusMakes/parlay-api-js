@@ -161,7 +161,13 @@ export interface PropRow {
   sport_key?: string;
   event_id?: string;
   bookmaker?: string;
+  /** The player. Live rows use this name. */
+  player?: string;
+  /** Sandbox rows repeat the player here; live rows do not send it. */
   player_name?: string;
+  /** The market as a key, such as "player_points". */
+  market_key?: string;
+  /** Live rows: the market's label, such as "Points". */
   market?: string;
   line?: number | null;
   over_price?: number | null;

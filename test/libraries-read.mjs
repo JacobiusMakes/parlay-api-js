@@ -59,6 +59,13 @@ tests["a refused stream says why"] = async () => {
   assert.deepEqual(await read(socket(1000, "", ['{"type":"connected"}'])), ["connected"]);
 };
 
+tests["PropRow names the live fields"] = async () => {
+  const types = readFileSync(new URL("../dist/types/index.d.ts", import.meta.url), "utf8");
+  const row = types.slice(types.indexOf("interface PropRow"), types.indexOf("type JsonRecord"));
+  assert.match(row, /\bplayer\?: string/);
+  assert.match(row, /\bmarket_key\?: string/);
+};
+
 for (const [name, run] of Object.entries(tests)) {
   let late;
   await Promise.race([run(), new Promise((_, reject) => { late = setTimeout(() => reject(new Error(name + ": still waiting")), 3000); })])
