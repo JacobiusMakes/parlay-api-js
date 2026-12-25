@@ -14,7 +14,8 @@ Read this before upgrading from 0.6.0:
 Also:
 
 - A 422 error names the refused parameter and why.
-- `PARLAY_API_KEY` is read when `PARLAYAPI_KEY` is not set.
+- `PARLAY_API_KEY` is read when `PARLAYAPI_KEY` is not set. If only that one is set, calls that
+  went without a key before now send it and can use credits. Pass `apiKey: ""` to send none.
 - `closingOdds` takes `limit` and `offset`; `lastPage` says when an answer was cut.
 - An undefined key no longer crashes, and no custom User-Agent is set in web pages.
 - Plainer README and type comments.
