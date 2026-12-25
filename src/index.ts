@@ -1086,11 +1086,18 @@ export class ParlayAPI {
    *   for await (const frame of client.streamOdds("basketball_nba")) {
    *     console.log(frame);
    *   }
+   *
+   * A dropped connection (close 1006, 1011, 1012 or 1013) is opened again
+   * after 1 s, doubling to 30 s. Each new connection starts with "connected"
+   * and a fresh "initial_state": replace what you stored with it. A refusal
+   * (key, plan, credits, connection cap, filter) throws. A normal close
+   * (1000, 1001) ends the loop. Pass reconnect: false to end on a drop.
    */
   async *streamOdds(
     sportKey: string,
     options: {
       eventId?: string;
+      reconnect?: boolean;
       webSocket?: new (url: string) => WebSocket;
     } = {}
   ): AsyncGenerator<JsonRecord, void, unknown> {
@@ -1106,69 +1113,89 @@ export class ParlayAPI {
         "no global WebSocket found: use a browser, Node 22+, or pass options.webSocket"
       );
     }
-    const ws = new WS(this.websocketUrl(sportKey));
-    await new Promise<void>((resolve, reject) => {
-      ws.onopen = () => resolve();
-      ws.onerror = () => reject(new ParlayAPIError("websocket connect failed"));
-    });
-    if (options.eventId) {
-      ws.send(JSON.stringify({ type: "subscribe", event_id: options.eventId }));
-    }
-    const queue: JsonRecord[] = [];
-    let notify: (() => void) | null = null;
-    let done = false;
-    ws.onmessage = (event: MessageEvent) => {
-      const data =
-        typeof event.data === "string" ? event.data : String(event.data);
-      try {
-        queue.push(JSON.parse(data) as JsonRecord);
-      } catch {
-        queue.push({ raw: data });
-      }
-      if (notify) {
-        const n = notify;
-        notify = null;
-        n();
-      }
+    let waitMs = 1000;
+    let connectedOnce = false;
+    const pause = async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+      waitMs = Math.min(waitMs * 2, 30_000);
     };
-    let refusal: ParlayAPIError | null = null;
-    const finish = (event?: unknown) => {
-      // The service says why it refuses a stream (key, plan, credits,
-      // connection cap, filter) in the close frame: 1008 or 4000-4999.
-      const closed = event as { code?: number; reason?: string } | undefined;
-      const code = closed?.code ?? 0;
-      if (code === 1008 || (code >= 4000 && code < 5000)) {
-        refusal = new ParlayAPIError(
-          `stream refused (close ${code}): ${closed?.reason || "no reason given"}`);
-      }
-      done = true;
-      if (notify) {
-        const n = notify;
-        notify = null;
-        n();
-      }
-    };
-    ws.onclose = finish;
-    ws.onerror = finish;
-    try {
-      while (!done || queue.length > 0) {
-        if (queue.length === 0) {
-          await new Promise<void>((resolve) => {
-            notify = resolve;
-          });
-          continue;
-        }
-        while (queue.length > 0) {
-          yield queue.shift() as JsonRecord;
-        }
-      }
-      if (refusal) throw refusal;
-    } finally {
+    for (;;) {
+      const ws = new WS(this.websocketUrl(sportKey));
       try {
-        ws.close();
-      } catch {
-        /* ignore */
+        await new Promise<void>((resolve, reject) => {
+          ws.onopen = () => resolve();
+          ws.onerror = () => reject(new ParlayAPIError("websocket connect failed"));
+        });
+      } catch (error) {
+        // The first connect fails as before; a later one is tried again.
+        if (!connectedOnce) throw error;
+        await pause();
+        continue;
       }
+      connectedOnce = true;
+      if (options.eventId) {
+        ws.send(JSON.stringify({ type: "subscribe", event_id: options.eventId }));
+      }
+      const queue: JsonRecord[] = [];
+      let notify: (() => void) | null = null;
+      let done = false;
+      let code = 0;
+      ws.onmessage = (event: MessageEvent) => {
+        const data =
+          typeof event.data === "string" ? event.data : String(event.data);
+        try {
+          queue.push(JSON.parse(data) as JsonRecord);
+        } catch {
+          queue.push({ raw: data });
+        }
+        if (notify) {
+          const n = notify;
+          notify = null;
+          n();
+        }
+      };
+      let refusal: ParlayAPIError | null = null;
+      ws.onerror = () => {}; // a close event always follows and carries the code
+      ws.onclose = (event?: unknown) => {
+        // The service says why it refuses a stream (key, plan, credits,
+        // connection cap, filter) in the close frame: 1008 or 4000-4999.
+        const closed = event as { code?: number; reason?: string } | undefined;
+        code = closed?.code ?? 0;
+        if (code === 1008 || (code >= 4000 && code < 5000)) {
+          refusal = new ParlayAPIError(
+            `stream refused (close ${code}): ${closed?.reason || "no reason given"}`);
+        }
+        done = true;
+        if (notify) {
+          const n = notify;
+          notify = null;
+          n();
+        }
+      };
+      try {
+        while (!done || queue.length > 0) {
+          if (queue.length === 0) {
+            await new Promise<void>((resolve) => {
+              notify = resolve;
+            });
+            continue;
+          }
+          while (queue.length > 0) {
+            const frame = queue.shift() as JsonRecord;
+            if (frame.data) waitMs = 1000; // prices arrived: the stream works
+            yield frame;
+          }
+        }
+        if (refusal) throw refusal;
+      } finally {
+        try {
+          ws.close();
+        } catch {
+          /* ignore */
+        }
+      }
+      if (options.reconnect === false || ![1006, 1011, 1012, 1013].includes(code)) return;
+      await pause();
     }
   }
 

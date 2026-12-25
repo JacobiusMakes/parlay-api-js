@@ -72,6 +72,28 @@ tests["a refused stream says why"] = async () => {
   assert.deepEqual(await read(socket(1000, "", ['{"type":"connected"}'])), ["connected"]);
 };
 
+tests["a dropped stream is opened again"] = async () => {
+  const closes = [1006, 1012, 1000];
+  let opened = 0;
+  const dropping = class {
+    constructor() {
+      const code = closes[opened++];
+      setTimeout(() => {
+        this.onopen?.();
+        setTimeout(() => {
+          this.onmessage?.({ data: '{"type":"initial_state","data":[]}' });
+          this.onerror?.();
+          this.onclose?.({ code, reason: "" });
+        });
+      });
+    }
+    send() {}
+    close() {}
+  };
+  assert.deepEqual(await read(dropping), ["initial_state", "initial_state", "initial_state"]);
+  assert.equal(opened, 3);
+};
+
 tests["PropRow names the live fields"] = async () => {
   const types = readFileSync(new URL("../dist/types/index.d.ts", import.meta.url), "utf8");
   const row = types.slice(types.indexOf("interface PropRow"), types.indexOf("type JsonRecord"));

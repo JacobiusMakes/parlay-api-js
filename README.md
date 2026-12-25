@@ -416,7 +416,7 @@ The client honors a usable `Retry-After` value in whole seconds or as an HTTP da
 
 ## Errors and streaming
 
-The client exposes typed errors and parses quota headers into `lastQuota`. Streaming access depends on the endpoint and account plan. `streamOdds` uses the runtime's global `WebSocket`; provide `options.webSocket` if your runtime lacks it.
+The client exposes typed errors and parses quota headers into `lastQuota`. Streaming access depends on the endpoint and account plan. `streamOdds` uses the runtime's global `WebSocket`; provide `options.webSocket` if your runtime lacks it. A dropped connection is opened again and starts with a fresh `initial_state`; replace your stored rows with it. Pass `reconnect: false` to end the loop on a drop.
 
 In SDK 0.4.4, the service codes `OUT_OF_USAGE_CREDITS` and `CREDIT_LIMIT_REACHED` raise
 `CreditLimitExceededError`. A plan lookback denial raises `TierGatedError`. Catch these

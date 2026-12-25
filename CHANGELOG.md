@@ -8,6 +8,7 @@ Read this before upgrading from 0.6.0:
   proxies and logs can keep it. The WebSocket address still carries it.
 - `timeout` (30 seconds by default) now also covers reading the answer. A large, slow answer
   can now raise after its credits were used.
+- `streamOdds` opens a dropped connection again (close 1006, 1011, 1012, 1013), with a wait from 1 s to 30 s; `reconnect: false` turns that off.
 - `streamOdds` throws when the server refuses or closes the stream (bad key, plan change,
   credits used up, payment overdue). The loop used to end without a word.
 
