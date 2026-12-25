@@ -663,6 +663,8 @@ export class ParlayAPI {
       }
       let text: string;
       try {
+        // A custom fetch may hand back an object that only has json().
+        if (response.ok && typeof response.text !== "function") return (await response.json()) as T;
         text = await response.text();
       } catch (err) {
         throw failed(err);
@@ -1238,8 +1240,10 @@ function throwForStatus(status: number, raw: string): never {
     // A refused parameter is named only in the list beside the message.
     const fields = isRecord(detail) ? detail.errors : detail;
     if (status === 422 && Array.isArray(fields)) {
-      const named = fields.slice(0, 5).filter(isRecord).map(e =>
-        `${e.path || (Array.isArray(e.loc) ? e.loc.join(".") : "")}: ${String(e.message ?? e.msg)}`);
+      const named = fields.slice(0, 5).filter(isRecord)
+        .map(e => [e.path || (Array.isArray(e.loc) ? e.loc.join(".") : ""), e.message ?? e.msg]
+          .filter(Boolean).join(": "))
+        .filter(Boolean);
       if (named.length) message = [typeof message === "string" ? message : "", named.join("; ")].join(" ").trim();
     }
   } catch {

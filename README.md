@@ -388,12 +388,14 @@ const [homeProbability, awayProbability] = devig(-110, -110);
 
 Sandbox mode only changes methods with a sandbox route; other methods can still use live endpoints. Start with the included quickstart rather than assuming every method is keyless.
 
+Without an `apiKey` option, Node reads `PARLAYAPI_KEY`, then `PARLAY_API_KEY`, and requests made with either can use credits. Pass `apiKey: ""` to send no key.
+
 ## Handling a rate-limited request
 
 | Client option | Default | Effect |
 | --- | --- | --- |
 | `maxRetries` | `0` | Number of additional attempts after HTTP 429. A value of 2 permits at most 3 HTTP calls for one method invocation. |
-| `timeout` | `30000` ms | Timeout for each fetch attempt. Time spent waiting between attempts is additional. |
+| `timeout` | `30000` ms | Timeout for each fetch attempt, including reading the answer. Raise it if large answers arrive slowly: a request cut off here may already have used credits. Time spent waiting between attempts is additional. |
 
 ```js
 import { ParlayAPI, RateLimitedError } from "parlay-api";

@@ -21,6 +21,19 @@ tests["422"] = async () => {
   }
 };
 
+tests["a 422 with gaps reads cleanly"] = async () => {
+  for (const [items, text] of [[[{ loc: null, msg: "bad" }], "bad"],
+    [[{}, { path: "query.limit" }], "query.limit"]]) {
+    await assert.rejects(reply(JSON.stringify({ detail: items }), 422).usage(),
+      (e) => e.message.endsWith(text) && !/undefined|: :/.test(e.message));
+  }
+};
+
+tests["a custom fetch with only json()"] = async () => {
+  const fetch = async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => [1] });
+  assert.deepEqual(await new ParlayAPI({ apiKey: "fictional", fetch }).sports(), [1]);
+};
+
 tests["timeout covers the body"] = async () => {
   const stall = async (url, init) => new Response(new ReadableStream({ start(c) {
     init.signal.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
