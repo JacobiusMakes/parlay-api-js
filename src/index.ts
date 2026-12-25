@@ -1100,7 +1100,16 @@ export class ParlayAPI {
         n();
       }
     };
-    const finish = () => {
+    let refusal: ParlayAPIError | null = null;
+    const finish = (event?: unknown) => {
+      // The service says why it refuses a stream (key, plan, credits,
+      // connection cap, filter) in the close frame: 1008 or 4000-4999.
+      const closed = event as { code?: number; reason?: string } | undefined;
+      const code = closed?.code ?? 0;
+      if (code === 1008 || (code >= 4000 && code < 5000)) {
+        refusal = new ParlayAPIError(
+          `stream refused (close ${code}): ${closed?.reason || "no reason given"}`);
+      }
       done = true;
       if (notify) {
         const n = notify;
@@ -1122,6 +1131,7 @@ export class ParlayAPI {
           yield queue.shift() as JsonRecord;
         }
       }
+      if (refusal) throw refusal;
     } finally {
       try {
         ws.close();

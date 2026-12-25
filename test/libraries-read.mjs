@@ -32,6 +32,33 @@ tests["a body that is not JSON"] = async () => {
   await assert.rejects(reply("<html>").usage(), ParlayAPIError);
 };
 
+function socket(code, reason, frames = []) {
+  return class {
+    constructor() {
+      setTimeout(() => {
+        this.onopen?.();
+        setTimeout(() => {
+          for (const data of frames) this.onmessage?.({ data });
+          this.onclose?.({ code, reason });
+        });
+      });
+    }
+    send() {}
+    close() {}
+  };
+}
+async function read(webSocket) {
+  const got = [];
+  for await (const frame of new ParlayAPI("fictional").streamOdds("nba", { webSocket })) got.push(frame.type);
+  return got;
+}
+tests["a refused stream says why"] = async () => {
+  await assert.rejects(read(socket(4001, "Streaming needs Business tier or above")), /4001.*Business tier/);
+  await assert.rejects(read(socket(1008, "Invalid API key")), /1008.*Invalid API key/);
+  assert.deepEqual(await read(socket(1001, "restart", ['{"type":"connected"}'])), ["connected"]);
+  assert.deepEqual(await read(socket(1000, "", ['{"type":"connected"}'])), ["connected"]);
+};
+
 for (const [name, run] of Object.entries(tests)) {
   let late;
   await Promise.race([run(), new Promise((_, reject) => { late = setTimeout(() => reject(new Error(name + ": still waiting")), 3000); })])
