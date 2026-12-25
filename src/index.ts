@@ -565,7 +565,7 @@ export class ParlayAPI {
   }
 
   private async fetchOnce(url: string, method: "GET" | "POST", jsonBody?: unknown,
-                          credentials?: RequestCredentials): Promise<Response> {
+                          credentials?: RequestCredentials) {
     // Refuse an unusable key here: a runtime header error would repeat its value.
     const key = (this.apiKey ?? "").trim();
     if (credentials !== "omit" && !/^[\x21-\x7e]*$/.test(key)) {
@@ -590,12 +590,20 @@ export class ParlayAPI {
         headers["Content-Type"] = "application/json";
         init.body = JSON.stringify(jsonBody);
       }
-      return await this._fetch(url, init);
+      const response = await this._fetch(url, init);
+      // The timer keeps running until the caller has read the body.
+      const done = () => clearTimeout(timer);
+      const failed = (err: unknown) => this.networkError(err, controller);
+      return { response, done, failed };
     } catch (err) {
-      throw new ParlayAPIError(`network error: ${String(err)}`);
-    } finally {
       clearTimeout(timer);
+      throw this.networkError(err, controller);
     }
+  }
+
+  private networkError(err: unknown, controller: AbortController): ParlayAPIError {
+    const why = controller.signal.aborted ? `no complete answer within ${this.timeout} ms` : String(err);
+    return new ParlayAPIError(`network error: ${why}`);
   }
 
   private async request<T>(
@@ -610,7 +618,7 @@ export class ParlayAPI {
   private async send<T>(url: string, method: "GET" | "POST", jsonBody?: unknown,
                         credentials?: RequestCredentials): Promise<T> {
     for (let attempt = 0; ; attempt++) {
-      const response = await this.fetchOnce(url, method, jsonBody, credentials);
+      const { response, done, failed } = await this.fetchOnce(url, method, jsonBody, credentials);
       this._lastQuota = {
         requestsUsed: headerInt(response, "x-requests-used"),
         requestsRemaining: headerInt(response, "x-requests-remaining"),
@@ -620,13 +628,26 @@ export class ParlayAPI {
       if (response.status === 429 && attempt < this.maxRetries) {
         const delay = retryDelayMs(response.headers.get("Retry-After"), attempt);
         if (delay !== null) {
+          done();
           await response.body?.cancel();
           await new Promise<void>(resolve => setTimeout(resolve, delay));
           continue;
         }
       }
-      if (!response.ok) throwForStatus(response.status, await response.text());
-      return (await response.json()) as T;
+      let text: string;
+      try {
+        text = await response.text();
+      } catch (err) {
+        throw failed(err);
+      } finally {
+        done();
+      }
+      if (!response.ok) throwForStatus(response.status, text);
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        throw new ParlayAPIError("The answer was not JSON. Try again shortly.");
+      }
     }
   }
 

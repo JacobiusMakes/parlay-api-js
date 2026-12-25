@@ -21,6 +21,17 @@ tests["422"] = async () => {
   }
 };
 
+tests["timeout covers the body"] = async () => {
+  const stall = async (url, init) => new Response(new ReadableStream({ start(c) {
+    init.signal.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
+  } }));
+  await assert.rejects(new ParlayAPI({ apiKey: "fictional", timeout: 50, fetch: stall }).usage(),
+    (e) => e instanceof ParlayAPIError && /within 50 ms/.test(e.message));
+};
+tests["a body that is not JSON"] = async () => {
+  await assert.rejects(reply("<html>").usage(), ParlayAPIError);
+};
+
 for (const [name, run] of Object.entries(tests)) {
   let late;
   await Promise.race([run(), new Promise((_, reject) => { late = setTimeout(() => reject(new Error(name + ": still waiting")), 3000); })])
