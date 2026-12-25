@@ -542,7 +542,7 @@ export class ParlayAPI {
     const opts: ParlayAPIOptions =
       typeof options === "string" ? { apiKey: options } : options;
     let envKey: string | undefined;
-    if (opts.apiKey === undefined) {
+    if (opts.apiKey == null) { // null too: plain JavaScript can pass it
       try {
         if (typeof process !== "undefined" && process && process.env) {
           envKey = process.env.PARLAYAPI_KEY || process.env.PARLAY_API_KEY;
@@ -622,7 +622,7 @@ export class ParlayAPI {
         headers["Content-Type"] = "application/json";
         init.body = JSON.stringify(jsonBody);
       }
-      // Called bare, not as this._fetch(): browsers and edge runtimes refuse
+      // Called bare, not as this._fetch(): browsers refuse
       // a fetch whose `this` is another object ("Illegal invocation").
       const send = this._fetch;
       const response = await send(url, init);
@@ -1097,7 +1097,8 @@ export class ParlayAPI {
    *   }
    *
    * A dropped connection (close 1001, 1005, 1006, 1011, 1012 or 1013) is opened again
-   * after 1 s, doubling to 30 s. Each new connection starts with "connected"
+   * after about 1 s. The wait doubles to about 30 s while connections keep closing
+   * within a minute, and is spread at random. Each new connection starts with "connected"
    * and a fresh "initial_state": replace what you stored with it. A refusal
    * (key, plan, credits, connection cap, filter) throws. A normal close
    * (1000) ends the loop. Pass reconnect: false to end on a drop.
@@ -1125,7 +1126,9 @@ export class ParlayAPI {
     let waitMs = 1000;
     let connectedOnce = false;
     const pause = async () => {
-      await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+      // Spread, so that clients cut by one server restart do not all return together.
+      const spread = waitMs * (0.5 + Math.random());
+      await new Promise<void>((resolve) => setTimeout(resolve, spread));
       waitMs = Math.min(waitMs * 2, 30_000);
     };
     for (;;) {
@@ -1142,6 +1145,7 @@ export class ParlayAPI {
         continue;
       }
       connectedOnce = true;
+      const openedAt = Date.now();
       if (options.eventId) {
         ws.send(JSON.stringify({ type: "subscribe", event_id: options.eventId }));
       }
@@ -1174,6 +1178,9 @@ export class ParlayAPI {
           refusal = new ParlayAPIError(
             `stream refused (close ${code}): ${closed?.reason || "no reason given"}`);
         }
+        // Only a connection that lasted starts the waits again: one closed right
+        // after its snapshot (say 1013, too much to send) must not return every second.
+        if (Date.now() - openedAt >= 60_000) waitMs = 1000;
         done = true;
         if (notify) {
           const n = notify;
@@ -1190,9 +1197,7 @@ export class ParlayAPI {
             continue;
           }
           while (queue.length > 0) {
-            const frame = queue.shift() as JsonRecord;
-            if (frame.data) waitMs = 1000; // prices arrived: the stream works
-            yield frame;
+            yield queue.shift() as JsonRecord;
           }
         }
         if (refusal) throw refusal;

@@ -91,9 +91,87 @@ async function dropsThenEnds(closes) {
   assert.deepEqual(await read(dropping), Array(closes.length).fill("initial_state"));
   assert.equal(opened, closes.length);
 }
-// two waits of 1 s each, inside the 3 s limit of one test
-tests["a dropped stream is opened again"] = () => dropsThenEnds([1006, 1012, 1000]);
-tests["a stream closed as going away, or with no code, is opened again"] = () => dropsThenEnds([1001, 1005, 1000]);
+// Runs the reconnect waits at once and returns how long each one was asked to be.
+// `lasted` is how long each connection stays up, on a made-up clock.
+async function waitsOf(run, { random = 0.5, lasted = [] } = {}) {
+  const real = { timeout: globalThis.setTimeout, random: Math.random, now: Date.now };
+  const waits = [];
+  let clock = 0;
+  globalThis.setTimeout = (fn, ms, ...rest) => {
+    if (ms >= 100) { waits.push(Math.round(ms)); return real.timeout(fn, 0, ...rest); }
+    return real.timeout(fn, ms, ...rest);
+  };
+  Math.random = () => random;
+  Date.now = () => clock;
+  try {
+    await run(() => { clock += lasted.shift() ?? 0; });
+  } finally {
+    globalThis.setTimeout = real.timeout;
+    Math.random = real.random;
+    Date.now = real.now;
+  }
+  return waits;
+}
+function dropping(closes, beforeClose = () => {}) {
+  let opened = 0;
+  return class {
+    constructor() {
+      const code = closes[opened++];
+      setTimeout(() => {
+        this.onopen?.();
+        setTimeout(() => {
+          this.onmessage?.({ data: '{"type":"initial_state","data":[{}]}' });
+          beforeClose();
+          this.onclose?.({ code, reason: "" });
+        });
+      });
+    }
+    send() {}
+    close() {}
+  };
+}
+tests["a stream closed right after its snapshot waits longer each time"] = async () => {
+  const closes = [1013, 1013, 1013, 1013, 1013, 1013, 1013, 1000];
+  assert.deepEqual(await waitsOf(() => read(dropping(closes))),
+    [1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+};
+tests["a connection that lasted a minute starts the waits again"] = async () => {
+  const waits = await waitsOf((tick) => read(dropping([1006, 1006, 1006, 1006, 1000], tick)),
+    { lasted: [0, 0, 60_000, 59_999] });
+  assert.deepEqual(waits, [1000, 2000, 1000, 2000]);
+};
+tests["reconnect waits are spread"] = async () => {
+  const wait = async (random) => (await waitsOf(() => read(dropping([1012, 1000])), { random }))[0];
+  assert.equal(await wait(0), 500);
+  assert.equal(await wait(0.999), 1499);
+};
+
+tests["a null key still reads the environment"] = async () => {
+  const sent = async (apiKey) => {
+    let key;
+    await new ParlayAPI({ apiKey, fetch: async (u, i) => { key = i.headers["X-API-Key"]; return new Response("{}"); } }).usage();
+    return key;
+  };
+  process.env.PARLAYAPI_KEY = "fromenv";
+  try {
+    assert.equal(await sent(null), "fromenv");
+    assert.equal(await sent(undefined), "fromenv");
+    assert.equal(await sent(""), undefined);
+  } finally {
+    delete process.env.PARLAYAPI_KEY;
+  }
+};
+
+tests["the README web server listens only on this machine"] = async () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const lines = readme.split("\n").filter((line) => line.includes("http.server"));
+  assert.ok(lines.length > 0);
+  for (const line of lines) assert.match(line, /--bind 127\.0\.0\.1/);
+};
+
+// The waits are made instant, so three reconnects fit the limit of one test.
+tests["a dropped stream is opened again"] = () => waitsOf(() => dropsThenEnds([1006, 1012, 1000]));
+tests["a stream closed as going away, or with no code, is opened again"] = () => waitsOf(() => dropsThenEnds([1001, 1005, 1000]));
 
 // Browsers and edge runtimes throw when fetch is called as a method of another object.
 function strictFetch() {
@@ -167,9 +245,10 @@ tests["a cut answer can be seen and paged"] = async () => {
   assert.equal(other.lastPage, null);
 };
 
+const realTimeout = setTimeout; // a test may replace the global one while it runs
 for (const [name, run] of Object.entries(tests)) {
   let late;
-  await Promise.race([run(), new Promise((_, reject) => { late = setTimeout(() => reject(new Error(name + ": still waiting")), 3000); })])
+  await Promise.race([run(), new Promise((_, reject) => { late = realTimeout(() => reject(new Error(name + ": still waiting")), 3000); })])
     .finally(() => clearTimeout(late));
   console.log("ok", name);
 }
