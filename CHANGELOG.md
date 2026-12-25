@@ -8,9 +8,11 @@ Read this before upgrading from 0.6.0:
   proxies and logs can keep it. The WebSocket address still carries it.
 - `timeout` (30 seconds by default) now also covers reading the answer. A large, slow answer
   can now raise after its credits were used.
-- `streamOdds` opens a dropped connection again (close 1001, 1005, 1006, 1011, 1012, 1013), with a wait from 1 s to 30 s; `reconnect: false` turns that off.
-- `streamOdds` throws when the server refuses or closes the stream (bad key, plan change,
-  credits used up, payment overdue). The loop used to end without a word.
+- `streamOdds` opens a dropped connection again (close 1001, 1005, 1006, 1011, 1012, 1013), after
+  about 1 s, doubling to about 30 s. Each new connection sends a fresh `initial_state`.
+  `reconnect: false` turns that off.
+- `streamOdds` throws when the server refuses the stream (bad key, plan change, credits used up,
+  payment overdue). The loop used to end without a word.
 
 Also:
 
@@ -19,8 +21,8 @@ Also:
   went without a key before now send it and can use credits. Pass `apiKey: ""` to send none.
 - `closingOdds` takes `limit` and `offset`; `lastPage` says when an answer was cut.
 - An undefined key no longer crashes, and no custom User-Agent is set in web pages.
-- Requests work in web pages and edge runtimes. Every call failed there with `Illegal invocation`
-  unless you passed your own `fetch`.
+- Requests work in web pages. Every call failed there with `Illegal invocation` unless you passed
+  your own `fetch`.
 - Deno: the client no longer stops with `NotCapable` when it runs without `--allow-env`.
 - Plainer README and type comments.
 

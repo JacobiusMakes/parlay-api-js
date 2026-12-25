@@ -104,7 +104,7 @@ The second command runs locally and prints `[ 0.5, 0.5 ]`. The package includes 
 ### Web page or Deno, no bundler
 
 The ES module is one file with no dependencies. In the folder where you installed the SDK, save
-this as `page.html`, run `python3 -m http.server` there and open
+this as `page.html`, run `python3 -m http.server --bind 127.0.0.1` there and open
 `http://localhost:8000/page.html`. It shows made-up sandbox data and needs no key.
 
 ```html
