@@ -233,7 +233,7 @@ tests["both key variable names"] = async () => {
   process.env.PARLAY_API_KEY = "second";
   assert.equal(await sent(), "second");
   process.env.PARLAYAPI_KEY = "first";
-  assert.equal(await sent(), "first");
+  assert.equal(await sent(), "second"); // PARLAY_API_KEY is read first, as in the Python client
   delete process.env.PARLAYAPI_KEY;
   delete process.env.PARLAY_API_KEY;
 };

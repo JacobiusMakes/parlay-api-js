@@ -1,11 +1,19 @@
 # Changelog
 
-## 0.6.1 - 2026-12-25
+## 0.7.0 - 2026-12-25
 
 Read this before upgrading from 0.6.0:
 
 - The API key is sent in the `X-API-Key` header. 0.6.0 put it into the request address, where
-  proxies and logs can keep it. The WebSocket address still carries it.
+  proxies and logs can keep it. A custom gateway that read `?apiKey=` must read the header. The
+  WebSocket address still carries it.
+- With a key set, a redirect is refused, so the key cannot reach another host. If your `baseUrl`
+  redirects, set it to the final address.
+- `PARLAY_API_KEY` is read before `PARLAYAPI_KEY`. If you have both set to different keys, the
+  client now uses `PARLAY_API_KEY`. If only `PARLAY_API_KEY` is set, calls that went without a key
+  before now send it and can use credits. Pass `apiKey: ""` to send none.
+- `apiKey` is no longer listed when a client is printed, serialized or copied with `{...client}`.
+  `client.apiKey` reads as before.
 - `timeout` (30 seconds by default) now also covers reading the answer. A large, slow answer
   can now raise after its credits were used.
 - `streamOdds` opens a dropped connection again (close 1001, 1005, 1006, 1011, 1012, 1013, or no
@@ -18,8 +26,9 @@ Read this before upgrading from 0.6.0:
 Also:
 
 - A 422 error names the refused parameter and why.
-- `PARLAY_API_KEY` is read when `PARLAYAPI_KEY` is not set. If only that one is set, calls that
-  went without a key before now send it and can use credits. Pass `apiKey: ""` to send none.
+- Errors carry `code` and `hint` where the service sends them, and every bad answer is a
+  `ParlayAPIError`, with its `status` when one arrived.
+- `PropRow` lists the fields live rows carry, and the `futures` type says it returns an array.
 - `closingOdds` takes `limit` and `offset`; `lastPage` says when an answer was cut.
 - An undefined key no longer crashes, and no custom User-Agent is set in web pages.
 - Requests work in web pages. Every call failed there with `Illegal invocation` unless you passed

@@ -28,7 +28,7 @@ declare const process:
   | { env?: Record<string, string | undefined> }
   | undefined;
 
-export const VERSION = "0.6.1";
+export const VERSION = "0.7.0";
 
 const DEFAULT_BASE_URL = "https://parlay-api.com";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -42,6 +42,10 @@ const DEFAULT_USER_AGENT = `parlay-api-js/${VERSION}`;
 export class ParlayAPIError extends Error {
   /** HTTP status code, when the error came from an HTTP response. */
   status?: number;
+  /** The service's error code, where it sends one. */
+  code?: string;
+  /** The service's advice, where it sends one. */
+  hint?: string;
   constructor(message: string, status?: number) {
     super(message);
     this.name = "ParlayAPIError";
@@ -169,6 +173,13 @@ export interface PropRow {
   market_key?: string;
   /** Live rows: the market's label, such as "Points". */
   market?: string;
+  home_team?: string;
+  away_team?: string;
+  commence_time?: string;
+  canonical_event_id?: string;
+  /** ISO 8601 time of the price. */
+  last_update?: string;
+  age_seconds?: number;
   line?: number | null;
   over_price?: number | null;
   under_price?: number | null;
@@ -198,8 +209,7 @@ export interface ParlayAPIOptions {
   /**
    * Your ParlayAPI key. Optional: keyless endpoints (sports, sandbox,
    * status) work without one, so you can explore before signing up.
-   * Falls back to the PARLAYAPI_KEY environment variable in Node, then to
-   * PARLAY_API_KEY, the name the Python and R clients read.
+   * Falls back to PARLAY_API_KEY, then PARLAYAPI_KEY, in Node.
    */
   apiKey?: string;
   /** Override for testing or self-hosted instances. */
@@ -545,12 +555,14 @@ export class ParlayAPI {
     if (opts.apiKey == null) { // null too: plain JavaScript can pass it
       try {
         if (typeof process !== "undefined" && process && process.env) {
-          envKey = process.env.PARLAYAPI_KEY || process.env.PARLAY_API_KEY;
+          envKey = process.env.PARLAY_API_KEY?.trim() || process.env.PARLAYAPI_KEY?.trim();
         }
       } catch {
         // Deno throws here without --allow-env: go on without a key.
       }
     }
+    // Not enumerable, so printing or serializing a client does not show the key.
+    Object.defineProperty(this, "apiKey", { writable: true, enumerable: false });
     this.apiKey = opts.apiKey ?? envKey ?? "";
     this.baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.timeout = opts.timeout ?? DEFAULT_TIMEOUT_MS;
@@ -616,8 +628,13 @@ export class ParlayAPI {
       const init: RequestInit = { method, signal: controller.signal, headers };
       if (credentials) init.credentials = credentials;
       // The key travels in a header so it stays out of URLs, logs and history.
-      // The public preview ("omit") never sends it.
-      if (key && credentials !== "omit") headers["X-API-Key"] = key;
+      // The public preview ("omit") never sends it. A redirect is not followed,
+      // so the header cannot reach another host. "manual" because some runtimes
+      // (older Cloudflare Workers) reject "error".
+      if (key && credentials !== "omit") {
+        headers["X-API-Key"] = key;
+        init.redirect = "manual";
+      }
       if (jsonBody !== undefined) {
         headers["Content-Type"] = "application/json";
         init.body = JSON.stringify(jsonBody);
@@ -626,19 +643,25 @@ export class ParlayAPI {
       // a fetch whose `this` is another object ("Illegal invocation").
       const send = this._fetch;
       const response = await send(url, init);
+      // Browsers answer an opaque redirect, servers the 3xx itself.
+      if (init.redirect === "manual" && (response.type === "opaqueredirect" ||
+          (response.status >= 300 && response.status < 400))) {
+        throw new ParlayAPIError("redirect refused: the request was not sent on");
+      }
       // The timer keeps running until the caller has read the body.
       const done = () => clearTimeout(timer);
-      const failed = (err: unknown) => this.networkError(err, controller);
+      const failed = (err: unknown) => this.networkError(err, controller, response.status);
       return { response, done, failed };
     } catch (err) {
       clearTimeout(timer);
+      if (err instanceof ParlayAPIError) throw err;
       throw this.networkError(err, controller);
     }
   }
 
-  private networkError(err: unknown, controller: AbortController): ParlayAPIError {
+  private networkError(err: unknown, controller: AbortController, status?: number): ParlayAPIError {
     const why = controller.signal.aborted ? `no complete answer within ${this.timeout} ms` : String(err);
-    return new ParlayAPIError(`network error: ${why}`);
+    return new ParlayAPIError(`network error: ${why}`, status);
   }
 
   private async request<T>(
@@ -676,6 +699,9 @@ export class ParlayAPI {
         if (response.ok && typeof response.text !== "function") return (await response.json()) as T;
         text = await response.text();
       } catch (err) {
+        if ((err as Error | undefined)?.name === "SyntaxError") {
+          throw new ParlayAPIError("The answer was not JSON. Try again shortly.", response.status);
+        }
         throw failed(err);
       } finally {
         done();
@@ -684,7 +710,7 @@ export class ParlayAPI {
       try {
         return JSON.parse(text) as T;
       } catch {
-        throw new ParlayAPIError("The answer was not JSON. Try again shortly.");
+        throw new ParlayAPIError("The answer was not JSON. Try again shortly.", response.status);
       }
     }
   }
@@ -871,7 +897,8 @@ export class ParlayAPI {
   }
 
   /** Futures and outright markets grouped by competition. */
-  futures(sportKey: string): Promise<JsonRecord> {
+  // The answer is an array. The record half of the type keeps 0.6.0 code compiling.
+  futures(sportKey: string): Promise<JsonRecord & JsonRecord[]> {
     return this.request(this.sportPath(sportKey, "futures", { sandbox: true }));
   }
 
@@ -1286,11 +1313,13 @@ function isRecord(value: unknown): value is JsonRecord {
 function throwForStatus(status: number, raw: string): never {
   let code: unknown;
   let message: unknown = raw;
+  let hint: unknown;
   try {
     const body: unknown = JSON.parse(raw);
     const detail = isRecord(body) ? body.detail ?? body : body;
     code = isRecord(detail) ? detail.error : undefined;
     message = isRecord(detail) ? detail.message : detail;
+    hint = isRecord(detail) ? detail.hint : undefined;
     if (typeof message !== "string" && isRecord(body)) message = body.message;
     // A refused parameter is named only in the list beside the message.
     const fields = isRecord(detail) ? detail.errors : detail;
@@ -1305,19 +1334,25 @@ function throwForStatus(status: number, raw: string): never {
     // Gateways can return plain text.
   }
   const msg = typeof message === "string" && message ? message : `HTTP ${status}`;
-  if (status === 401) throw new InvalidAPIKeyError(msg);
+  // Set only when sent, so an error without them looks as it did before.
+  const fail: (error: ParlayAPIError) => never = error => {
+    if (typeof code === "string") error.code = code;
+    if (typeof hint === "string") error.hint = hint;
+    throw error;
+  };
+  if (status === 401) fail(new InvalidAPIKeyError(msg));
   if (status === 403) {
     if (code === "OUT_OF_USAGE_CREDITS" || code === "CREDIT_LIMIT_REACHED") {
-      throw new CreditLimitExceededError(msg);
+      fail(new CreditLimitExceededError(msg));
     }
     const generic = code == null || code === "FORBIDDEN";
     if (generic && /^(credit limit exceeded|monthly credit limit reached|insufficient credits|out of credits|credit quota exceeded|credits exhausted)/i.test(msg)) {
-      throw new CreditLimitExceededError(msg);
+      fail(new CreditLimitExceededError(msg));
     }
-    throw new TierGatedError(msg);
+    fail(new TierGatedError(msg));
   }
-  if (status === 429) throw new RateLimitedError(msg);
-  throw new ParlayAPIError(msg === `HTTP ${status}` ? msg : `HTTP ${status}: ${msg}`, status);
+  if (status === 429) fail(new RateLimitedError(msg));
+  fail(new ParlayAPIError(msg === `HTTP ${status}` ? msg : `HTTP ${status}: ${msg}`, status));
 }
 
 /** OddsAPI is another name for ParlayAPI. */

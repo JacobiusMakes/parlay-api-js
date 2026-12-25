@@ -48,6 +48,7 @@ for (const Client of [ParlayAPI, require("parlay-api").ParlayAPI]) {
   body=[];
   await client.odds("nba");
   const normal = new URL(calls.at(-1).url);
+  assert.equal(normal.searchParams.has("apiKey"),false);
   assert(!normal.href.includes("dummy-account-key"));
   assert.equal(new Headers(calls.at(-1).init.headers).get("x-api-key"),"dummy-account-key");
   assert.equal(calls.at(-1).init.credentials,undefined);

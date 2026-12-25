@@ -24,4 +24,5 @@ jobs:
       - run: node test/sandbox-scanners.mjs
       - run: node test/prediction-markets.mjs
       - run: node test/errors-and-pages.mjs
+      - run: node test/key-header.mjs
       - run: npm run test:package

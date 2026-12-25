@@ -1,6 +1,6 @@
 {
   "name": "parlay-api",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Preview public sports odds from Node.js or TypeScript, then use your own key for private requests. Includes a moneyline CLI and local odds calculations.",
   "type": "module",
   "bin": { "parlay-preview": "./bin/parlay-preview.mjs" },
@@ -34,7 +34,7 @@
     "build:cjs": "tsc -p tsconfig.cjs.json && node -e \"require('fs').writeFileSync('dist/cjs/package.json', JSON.stringify({ type: 'commonjs' }))\"",
     "build:types": "tsc -p tsconfig.types.json && node -e \"require('node:fs').copyFileSync('dist/types/index.d.ts', 'dist/types/index.d.cts')\"",
     "test:package": "node test/package.mjs",
-    "test": "node test/smoke.mjs",
+    "test": "node test/smoke.mjs && node test/key-header.mjs",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
