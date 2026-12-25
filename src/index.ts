@@ -541,10 +541,16 @@ export class ParlayAPI {
   constructor(options: ParlayAPIOptions | string = {}) {
     const opts: ParlayAPIOptions =
       typeof options === "string" ? { apiKey: options } : options;
-    const envKey =
-      typeof process !== "undefined" && process && process.env
-        ? process.env.PARLAYAPI_KEY || process.env.PARLAY_API_KEY
-        : undefined;
+    let envKey: string | undefined;
+    if (opts.apiKey === undefined) {
+      try {
+        if (typeof process !== "undefined" && process && process.env) {
+          envKey = process.env.PARLAYAPI_KEY || process.env.PARLAY_API_KEY;
+        }
+      } catch {
+        // Deno throws here without --allow-env: go on without a key.
+      }
+    }
     this.apiKey = opts.apiKey ?? envKey ?? "";
     this.baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.timeout = opts.timeout ?? DEFAULT_TIMEOUT_MS;
@@ -616,7 +622,10 @@ export class ParlayAPI {
         headers["Content-Type"] = "application/json";
         init.body = JSON.stringify(jsonBody);
       }
-      const response = await this._fetch(url, init);
+      // Called bare, not as this._fetch(): browsers and edge runtimes refuse
+      // a fetch whose `this` is another object ("Illegal invocation").
+      const send = this._fetch;
+      const response = await send(url, init);
       // The timer keeps running until the caller has read the body.
       const done = () => clearTimeout(timer);
       const failed = (err: unknown) => this.networkError(err, controller);

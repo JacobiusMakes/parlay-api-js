@@ -19,6 +19,9 @@ Also:
   went without a key before now send it and can use credits. Pass `apiKey: ""` to send none.
 - `closingOdds` takes `limit` and `offset`; `lastPage` says when an answer was cut.
 - An undefined key no longer crashes, and no custom User-Agent is set in web pages.
+- Requests work in web pages and edge runtimes. Every call failed there with `Illegal invocation`
+  unless you passed your own `fetch`.
+- Deno: the client no longer stops with `NotCapable` when it runs without `--allow-env`.
 - Plainer README and type comments.
 
 ## Earlier versions

@@ -101,6 +101,27 @@ node --input-type=module -e 'import { devig } from "parlay-api"; console.log(dev
 
 The second command runs locally and prints `[ 0.5, 0.5 ]`. The package includes CommonJS (`require("parlay-api")`), ES modules and TypeScript declarations. To try a synthetic odds board, run the [first request](#first-request). Already have a key? [Check one NBA moneyline](#check-your-first-nba-moneyline-with-your-own-key).
 
+### Web page or Deno, no bundler
+
+The ES module is one file with no dependencies. In the folder where you installed the SDK, save
+this as `page.html`, run `python3 -m http.server` there and open
+`http://localhost:8000/page.html`. It shows made-up sandbox data and needs no key.
+
+```html
+<meta charset="utf-8">
+<output id="count"></output>
+<script type="module">
+  import { ParlayAPI } from "./node_modules/parlay-api/dist/esm/index.js";
+  const games = await new ParlayAPI({ sandbox: true }).odds("nba");
+  document.getElementById("count").textContent = games.length + " games";
+</script>
+```
+
+Anyone can read a key that is in a web page, so keep a real key on your server.
+
+Deno 2 runs the Node.js examples in that folder: `deno run --allow-net first-request.mjs`.
+Add `--allow-env` when the key comes from `PARLAYAPI_KEY`.
+
 ## Search Super Bowl prediction markets
 
 A search for “Super Bowl” can turn up a halftime song as well as a football contract. Read the venue, contract ID and exact question before comparing prices. Similar titles can settle on different events.

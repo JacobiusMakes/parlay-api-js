@@ -95,6 +95,36 @@ async function dropsThenEnds(closes) {
 tests["a dropped stream is opened again"] = () => dropsThenEnds([1006, 1012, 1000]);
 tests["a stream closed as going away, or with no code, is opened again"] = () => dropsThenEnds([1001, 1005, 1000]);
 
+// Browsers and edge runtimes throw when fetch is called as a method of another object.
+function strictFetch() {
+  if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+  return Promise.resolve(new Response("[]", { headers: { "content-type": "application/json" } }));
+}
+
+tests["fetch is called as a browser allows it"] = async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = strictFetch;
+  try {
+    assert.deepEqual(await new ParlayAPI({ sandbox: true, apiKey: "" }).sports(), []);
+    assert.deepEqual(await new ParlayAPI({ sandbox: true, apiKey: "", fetch: strictFetch }).sports(), []);
+  } finally {
+    globalThis.fetch = real;
+  }
+};
+
+tests["an environment that may not be read does not stop the client"] = async () => {
+  const real = Object.getOwnPropertyDescriptor(process, "env");
+  Object.defineProperty(process, "env", {
+    configurable: true,
+    get() { throw new Error("NotCapable: Requires env access"); },
+  });
+  try {
+    assert.deepEqual(await new ParlayAPI({ sandbox: true, fetch: strictFetch }).sports(), []);
+  } finally {
+    Object.defineProperty(process, "env", real);
+  }
+};
+
 tests["PropRow names the live fields"] = async () => {
   const types = readFileSync(new URL("../dist/types/index.d.ts", import.meta.url), "utf8");
   const row = types.slice(types.indexOf("interface PropRow"), types.indexOf("type JsonRecord"));
