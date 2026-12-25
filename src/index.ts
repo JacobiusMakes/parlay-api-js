@@ -1163,6 +1163,13 @@ function throwForStatus(status: number, raw: string): never {
     code = isRecord(detail) ? detail.error : undefined;
     message = isRecord(detail) ? detail.message : detail;
     if (typeof message !== "string" && isRecord(body)) message = body.message;
+    // A refused parameter is named only in the list beside the message.
+    const fields = isRecord(detail) ? detail.errors : detail;
+    if (status === 422 && Array.isArray(fields)) {
+      const named = fields.slice(0, 5).filter(isRecord).map(e =>
+        `${e.path || (Array.isArray(e.loc) ? e.loc.join(".") : "")}: ${String(e.message ?? e.msg)}`);
+      if (named.length) message = [typeof message === "string" ? message : "", named.join("; ")].join(" ").trim();
+    }
   } catch {
     // Gateways can return plain text.
   }
