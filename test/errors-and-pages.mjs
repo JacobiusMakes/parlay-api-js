@@ -173,6 +173,20 @@ tests["the README web server listens only on this machine"] = async () => {
 tests["a dropped stream is opened again"] = () => waitsOf(() => dropsThenEnds([1006, 1012, 1000]));
 tests["a stream closed as going away, or with no code, is opened again"] = () => waitsOf(() => dropsThenEnds([1001, 1005, 1000]));
 
+// Deno reports 0, not 1006, when a connection ends without a close frame.
+tests["a drop with no close code, as Deno reports it, is opened again"] = () => waitsOf(() => dropsThenEnds([0, 0, 1000]));
+
+tests["the connection cap after a drop is waited out, then throws"] = async () => {
+  const full = (n) => Array(n).fill(4002);
+  const waits = await waitsOf(() => read(dropping([1006, ...full(5), 1006, ...full(5), 1000])));
+  assert.equal(waits.length, 12);
+  assert.deepEqual(await waitsOf(() => assert.rejects(read(dropping([1006, ...full(6)])), /4002/)),
+    [1000, 2000, 4000, 8000, 16000, 30000]);
+  // On the first connect it is a refusal at once, as before.
+  assert.deepEqual(await waitsOf(() => assert.rejects(read(dropping([4002])), /4002/)), []);
+  await assert.rejects(read(dropping([1006, 4001])), /4001/);
+};
+
 // Browsers and edge runtimes throw when fetch is called as a method of another object.
 function strictFetch() {
   if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");

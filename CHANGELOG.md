@@ -8,11 +8,12 @@ Read this before upgrading from 0.6.0:
   proxies and logs can keep it. The WebSocket address still carries it.
 - `timeout` (30 seconds by default) now also covers reading the answer. A large, slow answer
   can now raise after its credits were used.
-- `streamOdds` opens a dropped connection again (close 1001, 1005, 1006, 1011, 1012, 1013), after
-  about 1 s, doubling to about 30 s. Each new connection sends a fresh `initial_state`.
-  `reconnect: false` turns that off.
+- `streamOdds` opens a dropped connection again (close 1001, 1005, 1006, 1011, 1012, 1013, or no
+  close code, which is what Deno reports), after about 1 s, doubling to about 30 s. Each new
+  connection sends a fresh `initial_state`. `reconnect: false` turns that off.
 - `streamOdds` throws when the server refuses the stream (bad key, plan change, credits used up,
-  payment overdue). The loop used to end without a word.
+  payment overdue). The loop used to end without a word. The connection cap met on a reconnect is
+  tried 5 more times first, about a minute, while the server may still count the dropped one.
 
 Also:
 

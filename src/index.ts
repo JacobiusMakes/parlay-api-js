@@ -1096,11 +1096,14 @@ export class ParlayAPI {
    *     console.log(frame);
    *   }
    *
-   * A dropped connection (close 1001, 1005, 1006, 1011, 1012 or 1013) is opened again
+   * A dropped connection (close 1001, 1005, 1006, 1011, 1012 or 1013, or no close
+   * code, which is what Deno reports) is opened again
    * after about 1 s. The wait doubles to about 30 s while connections keep closing
    * within a minute, and is spread at random. Each new connection starts with "connected"
    * and a fresh "initial_state": replace what you stored with it. A refusal
-   * (key, plan, credits, connection cap, filter) throws. A normal close
+   * (key, plan, credits, connection cap, filter) throws; only the connection cap met
+   * on a reconnect is tried 5 more times first, about a minute, while the server may
+   * still be counting the dropped connection. A normal close
    * (1000) ends the loop. Pass reconnect: false to end on a drop.
    */
   async *streamOdds(
@@ -1125,6 +1128,8 @@ export class ParlayAPI {
     }
     let waitMs = 1000;
     let connectedOnce = false;
+    let capRetries = 0;
+    let dropped = false;
     const pause = async () => {
       // Spread, so that clients cut by one server restart do not all return together.
       const spread = waitMs * (0.5 + Math.random());
@@ -1200,7 +1205,13 @@ export class ParlayAPI {
             yield queue.shift() as JsonRecord;
           }
         }
-        if (refusal) throw refusal;
+        // Right after a drop the server may still count the old connection (4002).
+        if (code === 4002 && dropped && options.reconnect !== false && capRetries < 5) {
+          capRetries += 1;
+        } else {
+          if (refusal) throw refusal;
+          capRetries = 0;
+        }
       } finally {
         try {
           ws.close();
@@ -1208,7 +1219,10 @@ export class ParlayAPI {
           /* ignore */
         }
       }
-      if (options.reconnect === false || ![1001, 1005, 1006, 1011, 1012, 1013].includes(code)) return;
+      // 0 is a connection that ended without a close frame, as Deno reports it.
+      if (capRetries === 0 &&
+          (options.reconnect === false || ![0, 1001, 1005, 1006, 1011, 1012, 1013].includes(code))) return;
+      dropped = true;
       await pause();
     }
   }
