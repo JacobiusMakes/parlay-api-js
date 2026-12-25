@@ -94,7 +94,7 @@ async function dropsThenEnds(closes) {
 // Runs the reconnect waits at once and returns how long each one was asked to be.
 // `lasted` is how long each connection stays up, on a made-up clock.
 async function waitsOf(run, { random = 0.5, lasted = [] } = {}) {
-  const real = { timeout: globalThis.setTimeout, random: Math.random, now: Date.now };
+  const real = { timeout: globalThis.setTimeout.bind(globalThis), random: Math.random, now: Date.now };
   const waits = [];
   let clock = 0;
   globalThis.setTimeout = (fn, ms, ...rest) => {
