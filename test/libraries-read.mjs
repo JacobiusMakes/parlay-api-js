@@ -80,6 +80,27 @@ tests["both key variable names"] = async () => {
   delete process.env.PARLAY_API_KEY;
 };
 
+tests["a cut answer can be seen and paged"] = async () => {
+  const asked = [];
+  const cut = new ParlayAPI({ apiKey: "fictional", fetch: async (url) => {
+    asked.push(new URL(url));
+    return new Response("[]", { headers: { "x-archive-truncated": "game_lines", "x-archive-next-offset": "5000" } });
+  } });
+  await cut.closingOdds("nba", { limit: 5000, offset: 0 });
+  assert.equal(asked[0].searchParams.get("limit"), "5000");
+  assert.equal(asked[0].searchParams.get("offset"), "0");
+  assert.deepEqual(cut.lastPage, { more: true, nextOffset: 5000 });
+  const whole = reply("[]", 200, { "x-archive-truncated": "false" });
+  await whole.closingOdds("nba");
+  assert.deepEqual(whole.lastPage, { more: false, nextOffset: null });
+  const props = reply("[]", 200, { "x-result-has-more": "true", "x-next-offset": "100" });
+  await props.props("nba");
+  assert.deepEqual(props.lastPage, { more: true, nextOffset: 100 });
+  const other = reply("[]");
+  await other.sports();
+  assert.equal(other.lastPage, null);
+};
+
 for (const [name, run] of Object.entries(tests)) {
   let late;
   await Promise.race([run(), new Promise((_, reject) => { late = setTimeout(() => reject(new Error(name + ": still waiting")), 3000); })])

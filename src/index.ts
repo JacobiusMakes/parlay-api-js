@@ -175,6 +175,13 @@ export interface PropRow {
   [extra: string]: unknown;
 }
 
+/** Whether the last props or closing-odds answer left rows out. */
+export interface Page {
+  more: boolean;
+  /** Pass as `offset` to read the next page. */
+  nextOffset: number | null;
+}
+
 export type JsonRecord = Record<string, unknown>;
 
 type ParamValue =
@@ -280,6 +287,9 @@ export interface ClosingOddsOptions {
   dateTo?: string;
   player?: string;
   oddsFormat?: "american" | "decimal";
+  /** Page size. A larger result is cut: see `lastPage`. */
+  limit?: number;
+  offset?: number;
 }
 
 export interface PredictionMarketsOptions {
@@ -518,6 +528,7 @@ export class ParlayAPI {
   private readonly maxRetries: number;
   private _fetch: typeof fetch;
   private _lastQuota: Quota | null = null;
+  private _lastPage: Page | null = null;
 
   /**
    * Accepts an options object or a bare key string:
@@ -550,6 +561,14 @@ export class ParlayAPI {
   /** The most recent x-requests-* headers parsed from a response. */
   get lastQuota(): Quota | null {
     return this._lastQuota;
+  }
+
+  /**
+   * Set by the last answer that says whether it was cut (props and closing
+   * odds); null after any other answer.
+   */
+  get lastPage(): Page | null {
+    return this._lastPage;
   }
 
   /* ---------------- core HTTP plumbing ---------------- */
@@ -631,6 +650,7 @@ export class ParlayAPI {
         requestsRemaining: headerInt(response, "x-requests-remaining"),
         requestsLast: headerInt(response, "x-requests-last"),
       };
+      this._lastPage = readPage(response);
 
       if (response.status === 429 && attempt < this.maxRetries) {
         const delay = retryDelayMs(response.headers.get("Retry-After"), attempt);
@@ -800,6 +820,8 @@ export class ParlayAPI {
       dateTo: options.dateTo,
       player: options.player,
       oddsFormat: options.oddsFormat,
+      limit: options.limit,
+      offset: options.offset,
     });
   }
 
@@ -1186,6 +1208,18 @@ function headerInt(response: Response, name: string): number | null {
   if (raw === null) return null;
   const parsed = Number.parseInt(raw, 10);
   return Number.isNaN(parsed) ? null : parsed;
+}
+
+function readPage(response: Response): Page | null {
+  const props = response.headers.get("x-result-has-more");
+  const archive = response.headers.get("x-archive-truncated");
+  if (props !== null) {
+    return { more: props === "true", nextOffset: headerInt(response, "x-next-offset") };
+  }
+  if (archive !== null) {
+    return { more: archive !== "false", nextOffset: headerInt(response, "x-archive-next-offset") };
+  }
+  return null;
 }
 
 function isRecord(value: unknown): value is JsonRecord {
