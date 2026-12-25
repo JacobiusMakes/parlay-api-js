@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.6.1 - 2026-12-25
+
+Read this before upgrading from 0.6.0:
+
+- The API key is sent in the `X-API-Key` header. 0.6.0 put it into the request address, where
+  proxies and logs can keep it. The WebSocket address still carries it.
+- `timeout` (30 seconds by default) now also covers reading the answer. A large, slow answer
+  can now raise after its credits were used.
+- `streamOdds` throws when the server refuses or closes the stream (bad key, plan change,
+  credits used up, payment overdue). The loop used to end without a word.
+
+Also:
+
+- A 422 error names the refused parameter and why.
+- `PARLAY_API_KEY` is read when `PARLAYAPI_KEY` is not set.
+- `closingOdds` takes `limit` and `offset`; `lastPage` says when an answer was cut.
+- An undefined key no longer crashes, and no custom User-Agent is set in web pages.
+- Plainer README and type comments.
+
+## Earlier versions
+
+See the [releases](https://github.com/JacobiusMakes/parlay-api-js/releases).

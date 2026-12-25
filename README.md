@@ -5,7 +5,7 @@ TypeScript and JavaScript SDK for ParlayAPI: sports odds and player props (inclu
 Free 1,000 credits a month, no card. Starter is $5 a month for 20,000 credits ([all plans](https://parlay-api.com/pricing)).
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.0/parlay-api-0.6.0.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.1/parlay-api-0.6.1.tgz
 ```
 
 ```js
@@ -32,7 +32,7 @@ An open-source client for private sports odds research with [ParlayAPI](https://
 From a terminal with Node.js 18 or later, run one public odds request. The command uses the versioned SDK release and needs no account or project setup.
 
 ```sh
-npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.0/parlay-api-0.6.0.tgz -- parlay-preview nba
+npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.1/parlay-api-0.6.1.tgz -- parlay-preview nba
 ```
 
 The first line reports how many events the sample returned. When a team price is present, the next lines identify the matchup, event ID, bookmaker, team, American price and available market timestamp. Add `--json` to inspect the complete response. An empty sample is a successful result with zero events. An unsupported sport or rate limit exits with an error. The command makes one API request and sends no configured account key.
@@ -55,7 +55,7 @@ A five-game preview can include games whose scheduled start has passed. In a sam
 From the [repository](https://github.com/JacobiusMakes/parlay-api-js), save one public response and run the [offline slate check](https://github.com/JacobiusMakes/parlay-api-js/blob/main/examples/nba-slate.mjs) with Node.js 18+. The example lives in the repository, outside the installed package.
 
 ```sh
-npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.0/parlay-api-0.6.0.tgz -- parlay-preview nba --json > board.json &&
+npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.1/parlay-api-0.6.1.tgz -- parlay-preview nba --json > board.json &&
   node examples/nba-slate.mjs < board.json
 ```
 
@@ -95,7 +95,7 @@ The page displays **58.0%** with no API key or sports-data request. The calculat
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.0/parlay-api-0.6.0.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.6.1/parlay-api-0.6.1.tgz
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
