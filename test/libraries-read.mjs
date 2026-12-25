@@ -66,6 +66,20 @@ tests["PropRow names the live fields"] = async () => {
   assert.match(row, /\bmarket_key\?: string/);
 };
 
+tests["both key variable names"] = async () => {
+  const sent = async () => {
+    let key;
+    await new ParlayAPI({ fetch: async (u, i) => { key = i.headers["X-API-Key"]; return new Response("{}"); } }).usage();
+    return key;
+  };
+  process.env.PARLAY_API_KEY = "second";
+  assert.equal(await sent(), "second");
+  process.env.PARLAYAPI_KEY = "first";
+  assert.equal(await sent(), "first");
+  delete process.env.PARLAYAPI_KEY;
+  delete process.env.PARLAY_API_KEY;
+};
+
 for (const [name, run] of Object.entries(tests)) {
   let late;
   await Promise.race([run(), new Promise((_, reject) => { late = setTimeout(() => reject(new Error(name + ": still waiting")), 3000); })])

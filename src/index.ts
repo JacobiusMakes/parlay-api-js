@@ -191,7 +191,8 @@ export interface ParlayAPIOptions {
   /**
    * Your ParlayAPI key. Optional: keyless endpoints (sports, sandbox,
    * status) work without one, so you can explore before signing up.
-   * Falls back to the PARLAYAPI_KEY environment variable in Node.
+   * Falls back to the PARLAYAPI_KEY environment variable in Node, then to
+   * PARLAY_API_KEY, the name the Python and R clients read.
    */
   apiKey?: string;
   /** Override for testing or self-hosted instances. */
@@ -531,7 +532,7 @@ export class ParlayAPI {
       typeof options === "string" ? { apiKey: options } : options;
     const envKey =
       typeof process !== "undefined" && process && process.env
-        ? process.env.PARLAYAPI_KEY
+        ? process.env.PARLAYAPI_KEY || process.env.PARLAY_API_KEY
         : undefined;
     this.apiKey = opts.apiKey ?? envKey ?? "";
     this.baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
