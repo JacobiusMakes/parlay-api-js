@@ -11,15 +11,15 @@ npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.
 ```js
 import { ParlayAPI } from "parlay-api";
 
-const client = new ParlayAPI({ sandbox: true }); // made-up sample data, no key
+const client = new ParlayAPI({ sandbox: true, apiKey: "" }); // fictional data, ignore both environment keys
 const games = await client.odds("nba");
 const props = await client.props("nba");
 console.log(games.length, "games,", props.length, "prop rows");
 ```
 
-For real odds, remove `sandbox: true` and set `PARLAYAPI_KEY` ([free key](https://parlay-api.com/signup)). Using an AI assistant instead? The [MCP server](https://github.com/JacobiusMakes/parlay-api-mcp#claude-code) connects to Claude Code with one command.
+Keep the demo keyless. For a real project, [preview NBA moneylines without a key](#read-a-public-nba-moneyline-from-your-terminal) or [check player points coverage for zero credits](#check-nba-player-points-before-paying-for-a-page) with your key. Using an AI assistant instead? The [MCP server](https://github.com/JacobiusMakes/parlay-api-mcp#claude-code) connects to Claude Code with one command.
 
-A league between seasons, such as MLB in December, answers with an empty list that costs no credits.
+Use the reported charge to check usage. An empty player props page can still cost three credits.
 
 Not included: live Pinnacle odds (a delayed pregame feed only), in-play bet365 or Caesars, Kalshi game prices for NBA, NFL, NHL or college games, and bet placement.
 
@@ -391,6 +391,57 @@ Use this as a budget for one US NBA moneyline market at one credit per check, fo
 The script runs once. [Adjust the one-minute schedule](https://jacobiusmakes.github.io/parlayapi-collections/odds-api-cost/#schedule-v1/nba/1/4/30/1/h2h) to match your hours and active days. Leave room for retries and other requests. [Compare current plans](https://parlay-api.com/pricing). Polling more often does not guarantee new prices.
 
 Keep keys out of browser bundles and public repositories. This client does not grant permission to redistribute the underlying data publicly. See [API documentation](https://parlay-api.com/docs) for current endpoint availability, pricing and access requirements.
+
+## Check NBA player points before paying for a page
+
+Does your book show any rows for player points? Check with your own key for **zero credits**. This Node.js 18+ example uses built-in fetch and makes one coverage request. It never requests prices.
+
+Save the block as `nba-points.mjs`. Set `PARLAY_API_KEY` privately in your terminal using [the setup guide](https://parlay-api.com/getting-started) and run `node nba-points.mjs`. Only that variable is read.
+
+```js
+const key = process.env.PARLAY_API_KEY;
+if (!key || /[^!-~]/.test(key)) {
+  console.error("Set PARLAY_API_KEY first. No request sent.");
+  process.exitCode = 1;
+} else {
+  const url = "https://parlay-api.com/v1/sports/basketball_nba/props/coverage?markets=player_points&limit=50";
+  try {
+    const response = await fetch(url, {
+      headers: { "X-API-Key": key }, redirect: "error", signal: AbortSignal.timeout(12000)
+    });
+    if (response.status !== 200) {
+      console.error("HTTP", response.status, "Coverage unknown. No retry.");
+      process.exitCode = 1;
+    } else {
+      const data = await response.json();
+      if (data?.sport_key !== "basketball_nba" || !Array.isArray(data.sources)) throw Error();
+      const counts = new Map();
+      let total = 0;
+      for (const { bookmaker, api_visible_rows: count } of data.sources) {
+        if (typeof bookmaker !== "string" || !/^[A-Za-z0-9_.:-]{1,150}$/.test(bookmaker) ||
+            counts.has(bookmaker) || !Number.isSafeInteger(count) || count < 0) throw Error();
+        counts.set(bookmaker, count);
+        total += count;
+      }
+      if (total > 50) throw Error();
+      for (const [book, count] of counts) console.log(book + ":", count);
+      if (!total) console.log("No visible rows in this sample. Check the filters and game time.");
+    }
+  } catch {
+    console.error("Coverage unknown. Check the response before trying again.");
+    process.exitCode = 1;
+  }
+}
+```
+
+Counts can be cached for 120 seconds. The 50-row limit can hide a book, and a positive count doesn’t confirm your player, line or price. If you need a quote, [request one price page separately](https://parlay-api.com/player-props-api#quickstart) with the same filters. Budget three credits per successful page, even when empty.
+
+**Can I cover one more game night?** At one price page every five minutes for three hours, each night takes 36 pages, or 108 credits. Assuming no other usage, extra pages or retries this month:
+
+- Nine nights use **972 credits** and fit [Free · 1,000 credits](https://parlay-api.com/signup?utm_source=github&utm_medium=sdk_readme&utm_campaign=node_points_coverage&utm_content=nine_nights).
+- Ten nights use **1,080 credits** and fit [Starter · $5/month for 20,000 credits](https://parlay-api.com/signup?tier=starter&billing_interval=month&utm_source=github&utm_medium=sdk_readme&utm_campaign=node_points_coverage&utm_content=ten_nights).
+
+Already have a key? [Check usage and billing](https://parlay-api.com/dashboard/billing) before scheduling more reads.
 
 ## API and local calculations
 
