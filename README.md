@@ -5,7 +5,7 @@ TypeScript and JavaScript SDK for ParlayAPI: sports odds and player props (inclu
 Free 1,000 credits a month, no card. Starter is $5 a month for 20,000 credits ([all plans](https://parlay-api.com/pricing)).
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.7.0/parlay-api-0.7.0.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.8.0/parlay-api-0.8.0.tgz
 ```
 
 ```js
@@ -32,7 +32,7 @@ An open-source client for private sports odds research with [ParlayAPI](https://
 From a terminal with Node.js 18 or later, run one public odds request. The command uses the versioned SDK release and needs no account or project setup.
 
 ```sh
-npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.7.0/parlay-api-0.7.0.tgz -- parlay-preview nba
+npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.8.0/parlay-api-0.8.0.tgz -- parlay-preview nba
 ```
 
 The first line reports how many events the sample returned. When a team price is present, the next lines identify the matchup, event ID, bookmaker, team, American price and available market timestamp. Add `--json` to inspect the complete response. An empty sample is a successful result with zero events. An unsupported sport or rate limit exits with an error. The command makes one API request and sends no configured account key.
@@ -55,7 +55,7 @@ A five-game preview can include games whose scheduled start has passed. In a sam
 From the [repository](https://github.com/JacobiusMakes/parlay-api-js), save one public response and run the [offline slate check](https://github.com/JacobiusMakes/parlay-api-js/blob/main/examples/nba-slate.mjs) with Node.js 18+. The example lives in the repository, outside the installed package.
 
 ```sh
-npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.7.0/parlay-api-0.7.0.tgz -- parlay-preview nba --json > board.json &&
+npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.8.0/parlay-api-0.8.0.tgz -- parlay-preview nba --json > board.json &&
   node examples/nba-slate.mjs < board.json
 ```
 
@@ -95,7 +95,7 @@ The page displays **58.0%** with no API key or sports-data request. The calculat
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.7.0/parlay-api-0.7.0.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.8.0/parlay-api-0.8.0.tgz
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
@@ -495,7 +495,31 @@ The client honors a usable `Retry-After` value in whole seconds or as an HTTP da
 
 The client exposes typed errors and parses quota headers into `lastQuota`. Streaming access depends on the endpoint and account plan. `streamOdds` uses the runtime's global `WebSocket`; provide `options.webSocket` if your runtime lacks it. A dropped connection is opened again and starts with a fresh `initial_state`; replace your stored rows with it. Pass `reconnect: false` to end the loop on a drop.
 
-In SDK 0.4.4, the service codes `OUT_OF_USAGE_CREDITS` and `CREDIT_LIMIT_REACHED` raise
+### Follow one game from the first snapshot
+
+For a single-game scorecard, pass the event ID from your odds response. Use Node 22+ on a server with [Business or higher odds streaming access](https://parlay-api.com/pricing) and keep your key in the server environment.
+
+```js
+import { ParlayAPI } from "parlay-api";
+
+const eventId = process.env.NBA_EVENT_ID?.trim();
+const apiKey = process.env.PARLAYAPI_KEY?.trim();
+if (!eventId || !apiKey) throw new Error("Set NBA_EVENT_ID and PARLAYAPI_KEY first");
+
+const client = new ParlayAPI({ apiKey });
+for await (const frame of client.streamOdds("nba", { eventId })) {
+  if (frame.type === "initial_state") {
+    console.log("Snapshot rows for the selected game", frame.data.length);
+    break; // Snapshot check only. Keep iterating for updates.
+  }
+}
+```
+
+Upgrading from 0.7.0? Reinstall using the command at the top. In 0.8.0 the server confirms the selection in `connected.filters.event_id` on every connection. Remove any wait for a separate `subscribed` frame. If the confirmation is missing or different, the iterator throws before returning prices. An empty or partial snapshot is possible even with a valid ID. Never log the connection URL, which contains your key.
+
+### Handle credit and lookback errors
+
+Since SDK 0.4.4, the service codes `OUT_OF_USAGE_CREDITS` and `CREDIT_LIMIT_REACHED` raise
 `CreditLimitExceededError`. A plan lookback denial raises `TierGatedError`. Catch these
 separately when deciding whether to pause scheduled reads or check the requested date.
 [See six first-response examples](https://github.com/JacobiusMakes/parlay-api-python/tree/v0.3.5/examples/first-response).

@@ -1,6 +1,6 @@
 {
   "name": "parlay-api",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Preview public sports odds from Node.js or TypeScript, then use your own key for private requests. Includes a moneyline CLI and local odds calculations.",
   "type": "module",
   "bin": { "parlay-preview": "./bin/parlay-preview.mjs" },

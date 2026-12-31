@@ -112,6 +112,77 @@ async function waitsOf(run, { random = 0.5, lasted = [] } = {}) {
   }
   return waits;
 }
+tests["one game from the first snapshot, including reconnects"] = async () => {
+  const eventId = "ef/9 + #?&event_id=wrong";
+  const opened = [], sent = [], results = [];
+  const client = new ParlayAPI({ apiKey: "demo+&" });
+  const options = { eventId, webSocket: class {
+    constructor(address) {
+      const url = new URL(address);
+      opened.push(url);
+      const attempt = opened.length;
+      // The server chooses the first snapshot before it reads any subscribe message.
+      const requested = url.searchParams.get("event_id");
+      const data = [{ event_id: "book-specific-id" }, { event_id: "other-game" }];
+      if (requested === eventId) data.pop();
+      setTimeout(() => {
+        this.onopen();
+        setTimeout(() => {
+          for (const frame of [
+            { type: "connected", filters: { event_id: requested } },
+            { type: "initial_state", data },
+          ]) this.onmessage({ data: JSON.stringify(frame) });
+          this.onclose({ code: attempt === 1 ? 1006 : 1000 });
+        });
+      });
+    }
+    send(data) { sent.push(data); }
+    close() {}
+  }};
+  const delays = await waitsOf(async () => {
+    for await (const frame of client.streamOdds("nba", options)) {
+      if (frame.type === "initial_state") results.push(frame.data);
+      // A caller reusing the options object cannot redirect this subscription.
+      options.eventId = "other-game";
+    }
+  });
+  assert.deepEqual(results, [[{ event_id: "book-specific-id" }], [{ event_id: "book-specific-id" }]]);
+  assert.deepEqual(delays, [1000]);
+  assert.equal(opened.length, 2);
+  for (const url of opened) {
+    assert.equal(url.pathname, "/ws/odds/basketball_nba");
+    assert.deepEqual([...url.searchParams], [["apiKey", "demo+&"], ["event_id", eventId]]);
+  }
+  assert.deepEqual(sent, []);
+};
+
+tests["a gateway must confirm the requested game before sending prices"] = async () => {
+  for (const first of [
+    { type: "connected", filters: { event_id: "different" } },
+    { type: "connected" }, { type: "initial_state", data: [] }, null,
+  ]) {
+    const ws = socket(1000, "", [JSON.stringify(first), '{"type":"initial_state","data":[]}']);
+    const stream = new ParlayAPI("demo").streamOdds("nba", { webSocket: ws, eventId: "fixture" });
+    await assert.rejects(stream.next(), /event filter/);
+  }
+};
+
+tests["an empty eventId keeps the sport stream and a URL without apiKey still encodes the filter"] = async () => {
+  const client = new ParlayAPI({ apiKey: "" });
+  for (const eventId of [undefined, "", "game-3"]) {
+    const data = { type: "connected", filters: { event_id: eventId || null } };
+    const Fake = socket(1000, "", [JSON.stringify(data)]);
+    let opened;
+    class WS extends Fake {
+      constructor(url) { super(); opened = url; }
+    }
+    const got = [];
+    for await (const frame of client.streamOdds("nba", { eventId, webSocket: WS })) got.push(frame);
+    assert.deepEqual(got, [data]);
+    assert.equal(opened, client.websocketUrl("nba") + (eventId ? "?event_id=game-3" : ""));
+  }
+};
+
 function dropping(closes, beforeClose = () => {}) {
   let opened = 0;
   return class {
