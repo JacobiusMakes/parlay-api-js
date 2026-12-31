@@ -14,6 +14,7 @@ const pair = [{ sport_key: "basketball_nba", home_team: "Owls", away_team: "Come
   ] }] }] }];
 
 function run({remaining, games = pair, status = 200, error, key = secret}) {
+  const shouldCall = Boolean(key) && !/[^!-~]/.test(key);
   const headers = remaining == null ? {} : {"x-requests-remaining": String(remaining)};
   const body = status === 200 ? games : {detail: {error, message: secret}};
   const mock = `
@@ -25,19 +26,20 @@ function run({remaining, games = pair, status = 200, error, key = secret}) {
           parsed.searchParams.get("markets") !== "h2h" ||
           parsed.searchParams.get("include_live") !== "false" ||
           parsed.searchParams.get("regions") !== "us" ||
-          parsed.searchParams.has("apiKey") || parsed.href.includes(process.env.PARLAYAPI_KEY) ||
-          options.headers.get("X-API-Key") !== process.env.PARLAYAPI_KEY ||
+          parsed.searchParams.has("apiKey") || parsed.href.includes(process.env.PARLAY_API_KEY) ||
+          options.headers.get("X-API-Key") !== process.env.PARLAY_API_KEY ||
           options.redirect !== "error") process.exit(90);
       return new Response(${JSON.stringify(JSON.stringify(body))}, ${JSON.stringify({status, headers})});
     };
-    process.on("exit", () => { if (calls !== ${key.trim() ? 1 : 0}) process.exitCode = 91; });
+    process.on("exit", () => { if (calls !== ${shouldCall ? 1 : 0}) process.exitCode = 91; });
   `;
   writeFileSync("fixture.mjs",mock);
   const result = spawnSync(process.execPath, ["--import", "./fixture.mjs", "nba-check.mjs"],
-    {encoding:"utf8", env:{PARLAYAPI_KEY:key},timeout:5000});
-  assert.equal(result.status, status === 200 && key.trim() ? 0 : 1, result.stderr);
+    {encoding:"utf8", env:{PARLAYAPI_KEY:"previous-key",
+      ...(key === null ? {} : {PARLAY_API_KEY:key})},timeout:5000});
+  assert.equal(result.status, status === 200 && shouldCall ? 0 : 1, result.stderr);
   const text = result.stdout + result.stderr;
-  assert.ok(!text.includes(secret));
+  assert.ok(!text.includes(secret) && !text.includes("previous-key"));
   return text;
 }
 
@@ -55,9 +57,12 @@ for (const remaining of [null,"", "0junk", "-1", "1.5", "9007199254740992"]) {
   assert.doesNotMatch(result, /four-hour nights/);
 }
 assert.match(run({games:[],remaining:960}),/Zero games returned[\s\S]+60s checks: 4\/30/);
-assert.match(run({key:" "}), /hidden prompt/);
+for (const key of [null, "", " ", "bad key", "bad\nkey", "café"]) {
+  assert.match(run({key}), /hidden prompt/);
+}
+assert.match(section, /unset PARLAYAPI_KEY \|\| exit 1\n  PARLAY_API_KEY="\$key" node nba-check\.mjs/);
 for (const [status,error,expected] of [
-  [401,"UNAUTHORIZED","HTTP 401"], [402,"PAST_DUE","review your account billing"],
+  [401,"UNAUTHORIZED","HTTP 401: check the selected PARLAY_API_KEY"], [402,"PAST_DUE","review your account billing"],
   [403,"OUT_OF_USAGE_CREDITS","credit reset"],[403,"CREDIT_LIMIT_REACHED","credit reset"],
   [403,"HISTORICAL_LIMIT","check access"],[403,"FORBIDDEN","check access"],
   [429,"RATE_LIMITED","stop polling"],[503,"OUTAGE","HTTP 503"]

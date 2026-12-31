@@ -266,9 +266,9 @@ This script requests pregame NBA moneylines in one US region. Budget **one credi
 
 ```js
 import { ParlayAPI, CreditLimitExceededError } from "parlay-api";
-const key = process.env.PARLAYAPI_KEY;
-if (!key || /\s/.test(key)) {
-  console.error("Use the hidden prompt in the README to supply one key.");
+const key = process.env.PARLAY_API_KEY;
+if (!key || /[^!-~]/.test(key)) {
+  console.error("Set PARLAY_API_KEY or use the hidden prompt in the README. No request sent.");
   process.exit(1);
 }
 const billing = "https://parlay-api.com/dashboard/billing";
@@ -322,6 +322,8 @@ try {
   const status = e?.status;
   if (e instanceof CreditLimitExceededError) {
     console.error("HTTP 403: wait for the credit reset or review plans:", billing);
+  } else if (status === 401) {
+    console.error("HTTP 401: check the selected PARLAY_API_KEY in your dashboard. No retry.");
   } else if (status === 402) {
     console.error("HTTP 402: review your account billing:", billing);
   } else if (status === 403) {
@@ -335,7 +337,9 @@ try {
 }
 ```
 
-If your local environment already sets your own `PARLAYAPI_KEY`, run `node nba-check.mjs` once. Otherwise, use the hidden prompt instead.
+If you used [the setup guide](https://parlay-api.com/getting-started), run `node nba-check.mjs` once in the same terminal. This example and the player points check both read only `PARLAY_API_KEY`. They ignore `PARLAYAPI_KEY`, even if the first variable is blank. If you only have the older variable, use the hidden prompt below. Replace both the script and the prompt if you saved an earlier copy.
+
+The balance belongs to the key used for this request. If the number surprises you, confirm the account in your dashboard before changing plans. Never share the key or paste it into a support message.
 
 <details>
 <summary>Run with a hidden key prompt on macOS or Linux</summary>
@@ -366,7 +370,8 @@ Paste this whole block into an interactive Bash or Zsh terminal in that folder. 
     echo "Stopped before sending a request." >&2
     exit 1
   fi
-  PARLAYAPI_KEY="$key" node nba-check.mjs
+  unset PARLAYAPI_KEY || exit 1
+  PARLAY_API_KEY="$key" node nba-check.mjs
 )
 ```
 
