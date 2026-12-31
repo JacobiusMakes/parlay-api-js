@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 - 2026-12-31
+
+One game from the first snapshot
+
+In 0.7.0, passing `eventId` to `streamOdds` sent a subscription after connecting. The first snapshot could already contain the whole sport. This could happen again after a disconnect.
+
+0.8.0 includes the selected event in the standard odds WebSocket connection request and checks the server's confirmation on every connection. A missing or different filter stops the iterator before it yields prices. Omitting the option or passing an empty string keeps the sport-wide feed.
+
+**Migration for single-game users.** Use the `connected` frame's `filters.event_id` instead of waiting for a separate `subscribed` frame. A custom gateway must pass through `event_id` and the standard confirmation. The WebSocket URL still carries a private key. Keep it out of logs.
+
+The first snapshot may be empty or partial. Use the service's fixture matching since individual source identifiers can differ. Access and credit rules are unchanged.
+
 ## 0.7.0 - 2026-12-25
 
 Read this before upgrading from 0.6.0:

@@ -28,7 +28,7 @@ declare const process:
   | { env?: Record<string, string | undefined> }
   | undefined;
 
-export const VERSION = "0.7.0";
+export const VERSION = "0.8.0";
 
 const DEFAULT_BASE_URL = "https://parlay-api.com";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -1123,6 +1123,10 @@ export class ParlayAPI {
    *     console.log(frame);
    *   }
    *
+   * Pass eventId to request one fixture from the first snapshot onward.
+   * Every connection must confirm filters.event_id in its connected frame.
+   * There is no separate subscribed frame. Source row IDs can differ.
+   *
    * A dropped connection (close 1001, 1005, 1006, 1011, 1012 or 1013, or no close
    * code, which is what Deno reports) is opened again
    * after about 1 s. The wait doubles to about 30 s while connections keep closing
@@ -1153,6 +1157,12 @@ export class ParlayAPI {
         "no global WebSocket found: use a browser, Node 22+, or pass options.webSocket"
       );
     }
+    // The server selects the initial snapshot before it reads client messages.
+    // Pin the requested fixture across retries, even if the caller reuses options.
+    const eventId = options.eventId;
+    if (eventId != null && typeof eventId !== "string") {
+      throw new ParlayAPIError("eventId must be a string");
+    }
     let waitMs = 1000;
     let connectedOnce = false;
     let capRetries = 0;
@@ -1164,7 +1174,11 @@ export class ParlayAPI {
       waitMs = Math.min(waitMs * 2, 30_000);
     };
     for (;;) {
-      const ws = new WS(this.websocketUrl(sportKey));
+      let address = this.websocketUrl(sportKey);
+      if (eventId) {
+        address += (address.includes("?") ? "&" : "?") + "event_id=" + encodeURIComponent(eventId);
+      }
+      const ws = new WS(address);
       try {
         await new Promise<void>((resolve, reject) => {
           ws.onopen = () => resolve();
@@ -1178,9 +1192,7 @@ export class ParlayAPI {
       }
       connectedOnce = true;
       const openedAt = Date.now();
-      if (options.eventId) {
-        ws.send(JSON.stringify({ type: "subscribe", event_id: options.eventId }));
-      }
+      let awaitingFilter = Boolean(eventId);
       const queue: JsonRecord[] = [];
       let notify: (() => void) | null = null;
       let done = false;
@@ -1229,7 +1241,15 @@ export class ParlayAPI {
             continue;
           }
           while (queue.length > 0) {
-            yield queue.shift() as JsonRecord;
+            const frame = queue.shift() as JsonRecord;
+            if (awaitingFilter) {
+              if (!isRecord(frame) || frame.type !== "connected" ||
+                  !isRecord(frame.filters) || frame.filters.event_id !== eventId) {
+                throw new ParlayAPIError("stream did not confirm the requested event filter");
+              }
+              awaitingFilter = false;
+            }
+            yield frame;
           }
         }
         // Right after a drop the server may still count the old connection (4002).
