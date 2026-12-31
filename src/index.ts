@@ -28,7 +28,7 @@ declare const process:
   | { env?: Record<string, string | undefined> }
   | undefined;
 
-export const VERSION = "0.8.0";
+export const VERSION = "0.9.0";
 
 const DEFAULT_BASE_URL = "https://parlay-api.com";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -426,25 +426,48 @@ export function impliedToAmerican(prob: number): number {
 }
 
 /**
- * Remove the vig from a paired Over/Under (or Home/Away) market.
+ * Remove the vig from a complete two-way market with American odds.
+ * Use devigDecimal for decimal odds. Include both sides from the same book and line.
  * Returns [fairOverProb, fairUnderProb] summing to 1.0.
  *
  * Methods:
  *   "multiplicative" (default): each leg divided by the probability sum.
  *   "additive": distributes the vig equally across both legs.
- *   "power": logarithmic redistribution, better for skewed markets.
+ *   "power": raise both probabilities to an exponent that makes them sum to one.
  */
 export function devig(
   overPrice: number,
   underPrice: number,
   method: DevigMethod = "multiplicative"
 ): [number, number] {
-  const pOver = americanToImplied(overPrice);
-  const pUnder = americanToImplied(underPrice);
-  const total = pOver + pUnder;
-  if (total <= 0) {
-    throw new ParlayAPIError(`invalid market: ${overPrice}/${underPrice}`);
+  if (![overPrice, underPrice].every(p => Number.isFinite(p) && Math.abs(p) >= 100)) {
+    throw new ParlayAPIError("Expected American odds <= -100 or >= +100. For decimal odds use devigDecimal.");
   }
+  // Preserve the distance from one even for very heavy favorites.
+  const logProb = (p: number) => -Math.log1p(p > 0 ? p / 100 : 100 / -p);
+  return pairedProbabilities(logProb(overPrice), logProb(underPrice), method);
+}
+
+/** Remove the vig from two decimal prices on one complete two-way market. */
+export function devigDecimal(
+  overPrice: number,
+  underPrice: number,
+  method: DevigMethod = "multiplicative"
+): [number, number] {
+  if (![overPrice, underPrice].every(p => Number.isFinite(p) && p > 1)) {
+    throw new ParlayAPIError("Expected two finite decimal odds greater than 1.");
+  }
+  return pairedProbabilities(-Math.log(overPrice), -Math.log(underPrice), method);
+}
+
+function pairedProbabilities(
+  logOver: number,
+  logUnder: number,
+  method: DevigMethod
+): [number, number] {
+  const pOver = Math.exp(logOver);
+  const pUnder = Math.exp(logUnder);
+  const total = pOver + pUnder;
   if (method === "multiplicative") {
     return [pOver / total, pUnder / total];
   }
@@ -453,16 +476,20 @@ export function devig(
     return [pOver - halfVig, pUnder - halfVig];
   }
   if (method === "power") {
-    let lo = 0.5;
-    let hi = 2.0;
-    for (let i = 0; i < 40; i++) {
-      const mid = (lo + hi) / 2;
-      const s = Math.pow(pOver, mid) + Math.pow(pUnder, mid);
-      if (s > 1) lo = mid;
+    // The sum decreases from two to zero. Its root can lie outside [0.5, 2].
+    // Subtract one from the larger term first to avoid losing a small tail.
+    const larger = Math.max(logOver, logUnder);
+    const smaller = Math.min(logOver, logUnder);
+    const excess = (k: number) => Math.expm1(k * larger) + Math.exp(k * smaller);
+    let lo = 0;
+    let hi = 1;
+    while (excess(hi) > 0) hi *= 2;
+    for (let i = 0; i < 64; i++) {
+      const mid = lo + (hi - lo) / 2;
+      if (excess(mid) > 0) lo = mid;
       else hi = mid;
     }
-    const k = (lo + hi) / 2;
-    return [Math.pow(pOver, k), Math.pow(pUnder, k)];
+    return [Math.exp(logOver * hi), Math.exp(logUnder * hi)];
   }
   throw new ParlayAPIError(`unknown devig method: ${String(method)}`);
 }
@@ -1281,6 +1308,7 @@ export class ParlayAPI {
   static decimalToAmerican = decimalToAmerican;
   static impliedToAmerican = impliedToAmerican;
   static devig = devig;
+  static devigDecimal = devigDecimal;
   static marketHold = marketHold;
   static edge = edge;
   static kellyStake = kellyStake;

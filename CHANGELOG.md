@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 - 2026-12-31
+
+- Use `devigDecimal(1.50, 2.80)` for two decimal prices. This avoids intermediate rounding.
+- Migration change: `devig` expects American prices. It now rejects nonfinite values and magnitudes below 100. Confirm the format of any saved inputs before recomputing results.
+- Fixed the power method for pairs whose fitted exponent lies outside the old 0.5 to 2 range. For example, -2000 and +100 used to produce probabilities totaling about 115.7%.
+
 ## 0.8.0 - 2026-12-31
 
 One game from the first snapshot

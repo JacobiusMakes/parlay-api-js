@@ -28,10 +28,25 @@ try {
     'assert.equal(resolveSportKey("mma"), "mma");',
     'assert.equal(resolveSportKey("constructor"), "constructor");',
     'assert.deepEqual(devig(-110, -110), [0.5, 0.5]);',
+    'assert.equal(ParlayAPI.devigDecimal, devigDecimal);',
+    'assert.deepEqual(devig(-100, 100), [0.5, 0.5]);',
+    'assert.throws(() => devig(1.5, 2.8), /devigDecimal/);',
+    'assert.throws(() => devig(-110, Infinity));',
+    'assert.throws(() => devigDecimal(1, 2.8));',
+    'assert.throws(() => devigDecimal(1.5, NaN));',
+    'assert.ok(Math.abs(devigDecimal(1.5, 2.8)[0] - 28/43) < 1e-12);',
+    'for (const method of ["multiplicative", "additive", "power"]) {',
+    '  const a = devig(-200, 180, method), d = devigDecimal(1.5, 2.8, method);',
+    '  assert.ok(a.every((p, i) => Math.abs(p - d[i]) < 1e-12));',
+    '}',
+    'for (const pair of [[-2000, 100], [10000, 10000], [-10000, -10000]]) {',
+    '  const [p, q] = devig(...pair, "power");',
+    '  assert.ok(Math.abs(p + q - 1) < 1e-12 && p >= q);',
+    '}',
     'assert.ok(Math.abs(marketHold([-110, -110]) - 1 / 21) < 1e-12);',
   ].join("\n");
-  writeFileSync(join(consumer, "runtime.mjs"), 'import assert from "node:assert/strict";\nimport { VERSION, devig, marketHold, resolveSportKey } from "parlay-api";\n' + check);
-  writeFileSync(join(consumer, "runtime.cjs"), 'const assert = require("node:assert/strict");\nconst { VERSION, devig, marketHold, resolveSportKey } = require("parlay-api");\n' + check);
+  writeFileSync(join(consumer, "runtime.mjs"), 'import assert from "node:assert/strict";\nimport { VERSION, ParlayAPI, devig, devigDecimal, marketHold, resolveSportKey } from "parlay-api";\n' + check);
+  writeFileSync(join(consumer, "runtime.cjs"), 'const assert = require("node:assert/strict");\nconst { VERSION, ParlayAPI, devig, devigDecimal, marketHold, resolveSportKey } = require("parlay-api");\n' + check);
   node(["runtime.mjs"], consumer);
   node(["runtime.cjs"], consumer);
   copyFileSync(join(root, "test", "first-errors.mjs"), join(consumer, "first-errors.mjs"));
@@ -55,11 +70,13 @@ try {
     if (!replay.includes(line)) throw new Error("Missing replay outcome: " + line);
   }
 
-  const types = 'import { ParlayAPI, devig, marketHold, resolveSportKey } from "parlay-api";\n'
+  const types = 'import { ParlayAPI, devig, devigDecimal, marketHold, resolveSportKey } from "parlay-api";\n'
     + 'const overround: number = marketHold([-110, -110] as const);\n'
     + 'const key: string = resolveSportKey("nba");\n'
     + 'const client: ParlayAPI = new ParlayAPI({ sandbox: true, maxRetries: 2 });\n'
     + 'const preview: Promise<import("parlay-api").OddsPreview> = client.previewOdds("nba");\n'
+    + 'const decimal: [number, number] = devigDecimal(1.5, 2.8, "power");\n'
+    + 'const staticFair: [number, number] = ParlayAPI.devigDecimal(1.5, 2.8);\n'
     + 'const fair: [number, number] = devig(-110, -110);\n';
   for (const name of ["consumer.mts", "consumer.cts"]) writeFileSync(join(consumer, name), types);
   node([join(root, "node_modules/typescript/bin/tsc"), "--noEmit", "--strict", "--module", "node16",

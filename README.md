@@ -5,7 +5,7 @@ TypeScript and JavaScript SDK for ParlayAPI: sports odds and player props (inclu
 Free 1,000 credits a month, no card. Starter is $5 a month for 20,000 credits ([all plans](https://parlay-api.com/pricing)).
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.8.0/parlay-api-0.8.0.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.9.0/parlay-api-0.9.0.tgz
 ```
 
 ```js
@@ -32,7 +32,7 @@ An open-source client for private sports odds research with [ParlayAPI](https://
 From a terminal with Node.js 18 or later, run one public odds request. The command uses the versioned SDK release and needs no account or project setup.
 
 ```sh
-npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.8.0/parlay-api-0.8.0.tgz -- parlay-preview nba
+npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.9.0/parlay-api-0.9.0.tgz -- parlay-preview nba
 ```
 
 The first line reports how many events the sample returned. When a team price is present, the next lines identify the matchup, event ID, bookmaker, team, American price and available market timestamp. Add `--json` to inspect the complete response. An empty sample is a successful result with zero events. An unsupported sport or rate limit exits with an error. The command makes one API request and sends no configured account key.
@@ -55,7 +55,7 @@ A five-game preview can include games whose scheduled start has passed. In a sam
 From the [repository](https://github.com/JacobiusMakes/parlay-api-js), save one public response and run the [offline slate check](https://github.com/JacobiusMakes/parlay-api-js/blob/main/examples/nba-slate.mjs) with Node.js 18+. The example lives in the repository, outside the installed package.
 
 ```sh
-npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.8.0/parlay-api-0.8.0.tgz -- parlay-preview nba --json > board.json &&
+npm exec --yes --package=https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.9.0/parlay-api-0.9.0.tgz -- parlay-preview nba --json > board.json &&
   node examples/nba-slate.mjs < board.json
 ```
 
@@ -95,7 +95,7 @@ The page displays **58.0%** with no API key or sports-data request. The calculat
 Install the prebuilt SDK from its versioned GitHub release in a project using Node.js 18 or later.
 
 ```sh
-npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.8.0/parlay-api-0.8.0.tgz
+npm install https://github.com/JacobiusMakes/parlay-api-js/releases/download/v0.9.0/parlay-api-0.9.0.tgz
 node --input-type=module -e 'import { devig } from "parlay-api"; console.log(devig(-110, -110))'
 ```
 
@@ -452,12 +452,20 @@ Already have a key? [Check usage and billing](https://parlay-api.com/dashboard/b
 
 The source includes methods for sports, events, odds, props, historical queries and other API endpoints. A method's presence does not establish that data is available for a particular request. Inspect returned records and bookmaker timestamps before comparing quotes. Calculated opportunities are not guarantees of profit or execution.
 
-Local helpers include `devig`, `edge`, `kellyStake` and odds-format conversions:
+### Removing the margin from two prices
+
+Suppose a book offers 1.50 and 2.80 on opposite sides of the same NBA moneyline including overtime. Dividing each reciprocal by the sum gives 65.12% and 34.88%. These are market estimates. Use both sides from one book at the same time.
 
 ```js
-import { devig } from "parlay-api";
-const [homeProbability, awayProbability] = devig(-110, -110);
+import { devig, devigDecimal } from "parlay-api";
+const american = devig(-200, +180);
+const decimal = devigDecimal(1.50, 2.80);
+console.log(decimal.map(p => (100 * p).toFixed(2) + "%"));
 ```
+
+Choose the format from the source. Decimal 101.00 and American +101 are both valid but mean very different things. In 0.9.0, `devig` throws for prices between −100 and +100. Earlier versions could silently return nearly 50/50 for this decimal example. Use `devigDecimal` directly to avoid rounding to whole American prices.
+
+Both helpers accept `"multiplicative"` (default), `"additive"` or `"power"` as a third argument. A soccer market with a draw has three outcomes. Dropping the draw would change the question.
 
 `toaCompat: true` selects compatible `/v4` routes for supported methods. Validate the endpoints, parameters and returned fields used by your application when migrating.
 
